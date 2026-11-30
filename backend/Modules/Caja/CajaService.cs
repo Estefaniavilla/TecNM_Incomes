@@ -6,8 +6,7 @@ using TecNM.Api.Data;
 namespace TecNM.Api.Modules.Caja;
 
 public sealed class CajaService(
-    TecNMDbContext dbContext,
-    PasswordHasher<User> passwordHasher)
+    TecNMDbContext dbContext)
 {
     // =========================================================================
     // 1. GESTIÓN Y BÚSQUEDA DE ALUMNOS (INCLUYE HISTORIAL DE MATRÍCULAS)
@@ -251,64 +250,8 @@ public sealed class CajaService(
     // =========================================================================
 
     // =========================================================================
-    // 4. DISTINCIÓN: CUENTAS DE USUARIO (EMPLEADOS) VS CUENTAS/CONCEPTOS
+    // 4. DISTINCIÓN: CUENTAS DE USUARIO (EMPLEADOS) -> Desacoplado a TecNM.Api.Modules.Empleados.EmpleadosService
     // =========================================================================
-
-    public async Task<List<EmpleadoDTO>> ListarEmpleadosAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await dbContext.Users
-                .OrderBy(u => u.Name)
-                .Select(u => new EmpleadoDTO(
-                    u.Id,
-                    u.Username,
-                    u.Name,
-                    u.Email,
-                    u.Role,
-                    u.IsActive))
-                .ToListAsync(cancellationToken);
-        }
-        catch
-        {
-            return
-            [
-                new(Guid.Parse("10000000-0000-4000-8000-000000000001"), "admin", "Administrador General", "admin@tecnm.local", "Admin", true),
-                new(Guid.Parse("10000000-0000-4000-8000-000000000002"), "cajero1", "Cajero Turno Matutino", "cajero1@tecnm.local", "Cajero", true),
-                new(Guid.Parse("10000000-0000-4000-8000-000000000003"), "cajero2", "Cajero Turno Nocturno", "cajero2@tecnm.local", "Cajero", true),
-            ];
-        }
-    }
-
-    public async Task<EmpleadoDTO> CrearEmpleadoAsync(CrearEmpleadoRequest req, CancellationToken cancellationToken)
-    {
-        var username = req.Username.Trim();
-        var email = req.Email.Trim();
-
-        var existe = await dbContext.Users
-            .AnyAsync(u => u.Username == username || u.Email == email, cancellationToken);
-        if (existe)
-        {
-            throw new InvalidOperationException($"El usuario o correo electrónico ya existe.");
-        }
-
-        var user = new User
-        {
-            Username = username,
-            Email = email,
-            Name = req.Name.Trim(),
-            Role = string.IsNullOrWhiteSpace(req.Role) ? "Cajero" : req.Role.Trim(),
-            IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow,
-            Password = string.Empty
-        };
-
-        user.Password = passwordHasher.HashPassword(user, string.IsNullOrWhiteSpace(req.Password) ? "Password123!" : req.Password);
-        dbContext.Users.Add(user);
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        return new EmpleadoDTO(user.Id, user.Username, user.Name, user.Email, user.Role, user.IsActive);
-    }
 
     // Cuentas contables -> Desacoplado a TecNM.Api.Modules.Cuentas.CuentasService
 

@@ -12,31 +12,8 @@ public sealed class CajaController(CajaService cajaService) : ControllerBase
     // =========================================================================
 
     // =========================================================================
-    // 3. Empleados/Cajeros (Cuentas -> Decoupled to CuentasController)
+    // 3. Empleados y Cajeros -> Desacoplado a TecNM.Api.Modules.Empleados.EmpleadosController
     // =========================================================================
-
-    [HttpGet("empleados")]
-    public async Task<ActionResult<List<EmpleadoDTO>>> ListarEmpleados(CancellationToken cancellationToken)
-    {
-        var empleados = await cajaService.ListarEmpleadosAsync(cancellationToken);
-        return Ok(empleados);
-    }
-
-    [HttpPost("empleados")]
-    public async Task<ActionResult<EmpleadoDTO>> CrearEmpleado(
-        [FromBody] CrearEmpleadoRequest req,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            var empleado = await cajaService.CrearEmpleadoAsync(req, cancellationToken);
-            return Created($"/api/caja/empleados/{empleado.Id}", empleado);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
-    }
 
     // =========================================================================
     // 4. Catálogos Académicos (Carreras -> AlumnosController, Periodos y Conceptos)

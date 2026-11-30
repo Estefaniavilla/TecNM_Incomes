@@ -57,23 +57,8 @@ public sealed record CambiarMatriculaRequest(
 // =============================================================================
 
 // =============================================================================
-// 4. Cuentas y Empleados (Distinción entre Usuario, Cuenta y Banco)
+// 4. Cuentas de Usuario (Empleados) -> Desacoplado a TecNM.Api.Modules.Empleados
 // =============================================================================
-
-public sealed record EmpleadoDTO(
-    Guid Id,
-    string Username,
-    string Name,
-    string Email,
-    string Role,
-    bool IsActive);
-
-public sealed record CrearEmpleadoRequest(
-    string Username,
-    string Name,
-    string Email,
-    string Role,
-    string Password);
 
 // Cuentas contables -> Desacoplado a TecNM.Api.Modules.Cuentas
 
