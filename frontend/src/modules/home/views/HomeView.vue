@@ -5,7 +5,7 @@ import { UiToggle } from '../../../shared/components'
 import { useTheme } from '../../../shared/composables/useTheme'
 import { logout, me } from '../../auth/api/authApi'
 import { clearSessionMarker } from '../../../shared/utils/sessionCookie'
-import ModalCuentas from '../../catalogos/components/ModalCuentas.vue'
+import ModalConceptos from '../../catalogos/components/ModalConceptos.vue'
 import ModalEmpleados from '../../catalogos/components/ModalEmpleados.vue'
 import ModalImprimeVerano from '../../caja/components/ModalImprimeVerano.vue'
 import ModalPolizaIngresos from '../../caja/components/ModalPolizaIngresos.vue'
@@ -60,7 +60,7 @@ async function endSession(): Promise<void> {
 // Control de Menú
 // ==========================================
 const menuAbierto = ref<'catalogo' | 'imprimir' | 'control' | null>(null)
-const mostrarModalCuentas = ref(false)
+const mostrarModalConceptos = ref(false)
 const mostrarModalEmpleados = ref(false)
 const mostrarModalImprimeVerano = ref(false)
 const mostrarModalPolizaIngresos = ref(false)
@@ -84,8 +84,8 @@ function cerrarMenus(): void {
   menuAbierto.value = null
 }
 
-function abrirModalCuentas(): void {
-  mostrarModalCuentas.value = true
+function abrirModalConceptos(): void {
+  mostrarModalConceptos.value = true
   cerrarMenus()
 }
 
@@ -246,12 +246,11 @@ setInterval(actualizarHora, 1000)
                 </svg>
                 <span>Empleados</span>
               </button>
-              <button type="button" class="dropdown-entry" role="menuitem" @click="abrirModalCuentas">
+              <button type="button" class="dropdown-entry" role="menuitem" @click="abrirModalConceptos">
                 <svg class="entry-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="3" y="4" width="18" height="16" rx="2" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
+                  <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
                 </svg>
-                <span>Cuentas</span>
+                <span>Conceptos de Cobro</span>
               </button>
             </div>
           </div>
@@ -441,19 +440,16 @@ setInterval(actualizarHora, 1000)
             </svg>
           </button>
 
-          <!-- Catálogo de Cuentas -->
-          <button class="quick-card" type="button" @click="abrirModalCuentas">
+          <!-- Catálogo de Conceptos de Cobro -->
+          <button class="quick-card" type="button" @click="abrirModalConceptos">
             <div class="quick-card-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="4" width="18" height="16" rx="2" />
-                <line x1="3" y1="10" x2="21" y2="10" />
-                <line x1="8" y1="15" x2="10" y2="15" />
-                <line x1="14" y1="15" x2="16" y2="15" />
+                <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
               </svg>
             </div>
             <div class="quick-card-text">
-              <span class="quick-card-title">Catálogo de Cuentas</span>
-              <span class="quick-card-desc">Administración de cuentas y conceptos de cobro</span>
+              <span class="quick-card-title">Conceptos de Cobro</span>
+              <span class="quick-card-desc">Administración de conceptos, aranceles y cuotas</span>
             </div>
             <svg class="quick-card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="5" y1="12" x2="19" y2="12" />
@@ -526,7 +522,7 @@ setInterval(actualizarHora, 1000)
     </main>
 
     <!-- Modales -->
-    <ModalCuentas v-if="mostrarModalCuentas" @close="mostrarModalCuentas = false" />
+    <ModalConceptos v-if="mostrarModalConceptos" @close="mostrarModalConceptos = false" />
     <ModalEmpleados v-if="mostrarModalEmpleados" @close="mostrarModalEmpleados = false" />
     <ModalImprimeVerano v-if="mostrarModalImprimeVerano" @close="mostrarModalImprimeVerano = false" />
     <ModalPolizaIngresos v-if="mostrarModalPolizaIngresos" @close="mostrarModalPolizaIngresos = false" />
