@@ -19,6 +19,7 @@ const router = createRouter({
       children: [
         {
           path: '',
+          alias: ['home', 'inicio'],
           name: 'home',
           component: () => import('../../modules/home/views/HomeView.vue'),
           meta: { requiresAuth: true },
