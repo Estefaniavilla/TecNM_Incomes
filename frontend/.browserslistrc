@@ -1,0 +1,20 @@
+# Browserslist Configuration - TecNM Cashier System
+# Defines the minimum supported browser versions for the build output.
+# Autoprefixer and Vite use this file to determine what CSS/JS transformations to apply.
+
+# --- Desktop Browsers ---
+Chrome >= 87
+Firefox >= 78
+Edge >= 88
+Safari >= 14
+Opera >= 73
+
+# --- Mobile Browsers ---
+iOS >= 14
+Samsung >= 13
+Android >= 87
+
+# Exclude old IE / legacy browsers
+not dead
+not ie 11
+not ie_mob 11

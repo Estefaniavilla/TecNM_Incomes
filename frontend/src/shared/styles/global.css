@@ -1,3 +1,187 @@
+/* =============================================================================
+   MODERN WEB GUIDANCE – Cross-Browser Compatibility Reset
+   TecNM Sistema de Caja | Compatible con Chrome 87+, Firefox 78+,
+   Edge 88+, Safari 14+, Opera 73+, iOS 14+, Samsung Browser 13+
+   =============================================================================
+
+   1. Normalize rendering differences between browser engines (Blink, Gecko, WebKit)
+   2. Autoprefixer (PostCSS) handles -webkit-, -moz-, -ms- vendor prefixes at build time
+   3. This reset covers layout, typography, forms, media and SVG cross-engine quirks
+   ============================================================================= */
+
+/* --- Box Model Universalization -------------------------------------------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  /* Prevent text-size inflation on mobile Safari/iOS */
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* --- Scroll Behavior (all browsers) ---------------------------------------- */
+html {
+  scroll-behavior: smooth;
+  /* Prevent double-tap zoom on tap targets in iOS Safari */
+  touch-action: manipulation;
+  /* Ensure consistent scrollbar styling baseline */
+  overflow-y: scroll;
+}
+
+/* --- Font rendering consistency across OS/browsers ------------------------- */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* --- Media: Images, Video, SVG (cross-browser responsive baseline) ---------- */
+img,
+video,
+svg,
+canvas,
+picture,
+iframe {
+  display: block;
+  max-width: 100%;
+  /* Prevent images from stretching inside flex/grid in Safari */
+  -webkit-align-self: auto;
+  align-self: auto;
+}
+
+/* Force consistent SVG rendering in all browsers */
+svg {
+  /* Prevents clipping in Edge/IE legacy */
+  overflow: hidden;
+  vertical-align: middle;
+  /* Fix fill inherit in Safari 14 */
+  fill: currentColor;
+  /* Prevent shrinking in flex containers (Firefox) */
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+
+/* --- Form Controls Normalization ------------------------------------------- */
+button,
+input,
+optgroup,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 100%;
+  font-weight: inherit;
+  line-height: inherit;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+  /* Remove default appearance for consistent styling across browsers */
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+button,
+[type='button'],
+[type='reset'],
+[type='submit'] {
+  cursor: pointer;
+  -webkit-appearance: button;
+  background-color: transparent;
+  background-image: none;
+  /* Normalize border in Firefox */
+  border: 0;
+}
+
+/* Fix select arrow display in Firefox */
+select {
+  /* Firefox does not respect appearance:none for select, so keep it visible */
+  -moz-appearance: none;
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  background-size: 1em 1em;
+}
+
+/* iOS Safari: prevent zoom on focus in input elements under 16px */
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='number'],
+input[type='search'],
+input[type='tel'],
+input[type='url'],
+select,
+textarea {
+  font-size: max(16px, 1em);
+}
+
+textarea {
+  resize: vertical;
+  /* Consistent scrollbar in Safari/Chrome */
+  overflow: auto;
+}
+
+/* Remove inner border and padding from Firefox */
+::-moz-focus-inner {
+  border-style: none;
+  padding: 0;
+}
+
+/* --- Table normalization --------------------------------------------------- */
+table {
+  border-collapse: collapse;
+  border-spacing: 0;
+  width: 100%;
+}
+
+/* --- Scrollbars (Chrome/Edge/Opera/Safari – WebKit) ------------------------ */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-gray-300, #CBD5E1);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gray-400, #94A3B8);
+}
+
+/* Firefox (scrollbar-width / scrollbar-color – supported from FF 64+) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-gray-300, #CBD5E1) transparent;
+}
+
+/* --- Print: Universal safe media baseline ---------------------------------- */
+@media print {
+  *,
+  *::before,
+  *::after {
+    background: transparent !important;
+    color: #000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  a,
+  a:visited {
+    text-decoration: underline;
+  }
+  img {
+    page-break-inside: avoid;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* =============================================================================
+   END MODERN WEB GUIDANCE – Begin TecNM Institutional Design Tokens
+   ============================================================================= */
+
 :root {
   color-scheme: light;
   --color-primary:#1B396A;
@@ -146,9 +330,7 @@
   --dialog-shadow:0 20px 30px rgba(0,0,0,.6);
 }
 
-* {
-  box-sizing:border-box;
-}
+/* (box-sizing ya definido en el reset de Modern Web Guidance arriba) */
 
 /* Forzar fondo correcto y evitar bordes o contornos en todo el documento en modo oscuro */
 html[data-theme="dark"],
