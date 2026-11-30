@@ -12,9 +12,9 @@ export const headerNavigation: NavigationItem[] = [
   {
     label: 'Catálogo',
     children: [
-      { label: 'Empleados', to: '/catalogos/empleados' },
-      { label: 'Cuentas', to: '/catalogos/cuentas' },
-      { label: 'Conceptos de Cobro', to: '/catalogos/conceptos' },
+      { label: 'Empleados', to: '/catalogs/employees' },
+      { label: 'Cuentas', to: '/catalogs/accounts' },
+      { label: 'Conceptos de Cobro', to: '/catalogs/concepts' },
     ],
   },
   { label: 'Póliza de Ingresos', to: '/#poliza' },
@@ -33,9 +33,9 @@ export const sidebarNavigation: NavigationItem[] = [
   {
     label: 'Catálogos',
     children: [
-      { label: 'Empleados', to: '/catalogos/empleados' },
-      { label: 'Cuentas', to: '/catalogos/cuentas' },
-      { label: 'Conceptos de Cobro', to: '/catalogos/conceptos' },
+      { label: 'Empleados', to: '/catalogs/employees' },
+      { label: 'Cuentas', to: '/catalogs/accounts' },
+      { label: 'Conceptos de Cobro', to: '/catalogs/concepts' },
     ],
   },
   {
