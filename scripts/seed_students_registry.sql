@@ -1,8 +1,8 @@
 ﻿-- ============================================================================
--- Carga y Actualizacion de Alumnos Oficiales TecNM (Padron Consolidado)
--- Total de alumnos unicos procesados: 6540
+-- SEED: Official TecNM Students Registry (Consolidated Roster)
+-- Total unique students processed: 6540
 -- ============================================================================
-INSERT INTO alumnos (matricula, nombre_completo, nombres, apellidos, sexo, id_carrera, carrera, semestre, turno, cuenta_a, estatus, tiene_beca, porcentaje_beca)
+INSERT INTO students (student_id, full_name, first_name, last_name, gender, career_id, career_name, semester, shift, internal_account_number, academic_status, has_scholarship, scholarship_percentage)
 VALUES
 ('G2605048', 'MARTINEZ SILVA MARIA JOSE', 'MARTINEZ SILVA MARIA JOSE', NULL, NULL, 70, 'Ing. Gestión Emp.', 1, 'Matutino', 24468, 'Inscrito', false, 0.00),
 ('M2505057', 'PALOS DIAZ MARIA FERNADA', 'PALOS DIAZ MARIA FERNADA', NULL, NULL, 67, 'Ing. Industrial', 1, 'Matutino', 23877, 'Inscrito', false, 0.00),
@@ -6544,8 +6544,8 @@ VALUES
 ('T26050490', 'MARTINEZ CALZADA ANGEL URIEL', 'MARTINEZ CALZADA ANGEL URIEL', NULL, NULL, 74, 'Ing. Mecatrónica', 1, 'Matutino', 24458, 'Inscrito', false, 0.00),
 ('T26050491', 'TREVIÑO RODRIGUEZ ANGEL IGNACIO', 'TREVIÑO RODRIGUEZ ANGEL IGNACIO', NULL, NULL, 74, 'Ing. Mecatrónica', 1, 'Matutino', 24460, 'Inscrito', false, 0.00),
 ('T26050499', 'DEL VALLE PEÑA CHRISTOPHER ARTURO', 'DEL VALLE PEÑA CHRISTOPHER ARTURO', NULL, NULL, 74, 'Ing. Mecatrónica', 1, 'Matutino', 24467, 'Inscrito', false, 0.00)
-ON CONFLICT (matricula) DO UPDATE SET
-    cuenta_a = COALESCE(EXCLUDED.cuenta_a, alumnos.cuenta_a),
-    id_carrera = COALESCE(EXCLUDED.id_carrera, alumnos.id_carrera),
-    carrera = CASE WHEN EXCLUDED.id_carrera IS NOT NULL THEN EXCLUDED.carrera ELSE alumnos.carrera END,
-    semestre = EXCLUDED.semestre;
+ON CONFLICT (student_id) DO UPDATE SET
+    internal_account_number = COALESCE(EXCLUDED.internal_account_number, students.internal_account_number),
+    career_id = COALESCE(EXCLUDED.career_id, students.career_id),
+    career_name = CASE WHEN EXCLUDED.career_id IS NOT NULL THEN EXCLUDED.career_name ELSE students.career_name END,
+    semester = EXCLUDED.semester;

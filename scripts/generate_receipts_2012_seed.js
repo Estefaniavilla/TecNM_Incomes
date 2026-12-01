@@ -5,7 +5,7 @@ const path = require('path');
 let text = fs.readFileSync('scratch_recibos_2012.json', 'utf8').replace(/^\uFEFF/, '');
 const rows = JSON.parse(text);
 
-console.log(`Cargando ${rows.length} renglones de recibo...`);
+console.log(`Loading ${rows.length} receipt line items...`);
 
 // Careers map (8 official degrees)
 const carrerasMap = {
@@ -115,14 +115,14 @@ console.log(`Se consolidaron ${receipts.length} recibos oficiales.`);
 // 4. Build SQL script
 const sqlLines = [];
 sqlLines.push('-- ============================================================================');
-sqlLines.push('-- SEED: CARGA DE RECIBOS HISTORICOS CICLO 2012-1');
-sqlLines.push('-- Sistema de Control de Caja Universitaria - TecNM Campus Monclova');
-sqlLines.push(`-- Total de Recibos: ${receipts.length} | Total de Partidas: ${rows.length}`);
+sqlLines.push('-- SEED: HISTORICAL RECEIPTS LOAD CYCLE 2012-1');
+sqlLines.push('-- University Treasury Control System - TecNM Campus Monclova');
+sqlLines.push(`-- Total Receipts: ${receipts.length} | Total Line Items: ${rows.length}`);
 sqlLines.push('-- ============================================================================');
 sqlLines.push('BEGIN;\n');
 
-// 4.1 Conceptos de cobro complementarios
-sqlLines.push('-- 1. CONCEPTOS DE COBRO COMPLEMENTARIOS');
+// 4.1 Complementary payment concepts
+sqlLines.push('-- 1. COMPLEMENTARY PAYMENT CONCEPTS');
 sqlLines.push('INSERT INTO payment_concepts (code, description, base_fee, display_order, ledger_account_code, allows_scholarship, category, is_active) VALUES');
 const ctaEntries = Object.keys(conceptosInfo).map(code => {
     const info = conceptosInfo[code];
@@ -130,8 +130,8 @@ const ctaEntries = Object.keys(conceptosInfo).map(code => {
 });
 sqlLines.push(ctaEntries.join(',\n') + '\nON CONFLICT (code) DO NOTHING;\n');
 
-// 4.2 Asegurar que los alumnos del archivo existan en el padron
-sqlLines.push('-- 2. ASEGURAR REGISTRO DE ALUMNOS EN PADRON');
+// 4.2 Ensure students exist in registry
+sqlLines.push('-- 2. ENSURE STUDENTS EXIST IN REGISTRY');
 const studentKeys = Object.keys(uniqueStudents);
 for (let i = 0; i < studentKeys.length; i += 200) {
     const chunk = studentKeys.slice(i, i + 200);
@@ -143,8 +143,8 @@ for (let i = 0; i < studentKeys.length; i += 200) {
     sqlLines.push(valRows.join(',\n') + '\nON CONFLICT (student_id) DO NOTHING;\n');
 }
 
-// 4.3 Folios (Serie A, rango 6001 a 6000 + receipts.length)
-sqlLines.push('-- 3. CONTROL DE FOLIOS');
+// 4.3 Folios (Series A, range 6001 to 6000 + receipts.length)
+sqlLines.push('-- 3. FOLIO CONTROL');
 const startFolio = 6001;
 const folioRows = [];
 for (let i = 0; i < receipts.length; i++) {
@@ -156,8 +156,8 @@ for (let i = 0; i < folioRows.length; i += 500) {
     sqlLines.push(chunk.join(',\n') + '\nON CONFLICT (folio_number) DO NOTHING;\n');
 }
 
-// 4.4 Recibos, Detalles y Movimientos de Pago
-sqlLines.push('-- 4. RECIBOS DE CAJA, PARTIDAS FACTURADAS Y MOVIMIENTOS DE PAGO');
+// 4.4 Receipts, Line Items, and Payment Transactions
+sqlLines.push('-- 4. CASHIER RECEIPTS, LINE ITEMS, AND PAYMENT TRANSACTIONS');
 
 let itemGlobalIdx = 1;
 
@@ -244,10 +244,10 @@ for (let i = 0; i < receipts.length; i += 100) {
 
 sqlLines.push('COMMIT;\n');
 
-const outputSql = path.join('scripts', 'seed_recibos_2012.sql');
+const outputSql = path.join('scripts', 'seed_receipts_2012.sql');
 fs.writeFileSync(outputSql, sqlLines.join('\n'), 'utf8');
 
-console.log(`Exito: Archivo ${outputSql} generado correctamente.`);
-console.log(`- Recibos: ${receipts.length}`);
-console.log(`- Renglones facturados: ${rows.length}`);
-console.log(`- Folios asignados: ${startFolio} a ${startFolio + receipts.length - 1}`);
+console.log(`Success: File ${outputSql} generated cleanly.`);
+console.log(`- Receipts: ${receipts.length}`);
+console.log(`- Line items: ${rows.length}`);
+console.log(`- Assigned folios: ${startFolio} to ${startFolio + receipts.length - 1}`);
