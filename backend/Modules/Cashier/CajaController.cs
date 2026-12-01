@@ -63,20 +63,4 @@ public sealed class CajaController(CajaService cajaService) : ControllerBase
         var reporte = await cajaService.GetReporteVeranoAsync(inicio, fin, concepto, cancellationToken);
         return Ok(reporte);
     }
-
-    // =========================================================================
-    // Helpers
-    // =========================================================================
-
-    private (string usuario, string nombre) GetCashierSession()
-    {
-        var usuario = User.FindFirst("name")?.Value
-            ?? User.Identity?.Name
-            ?? "cajero1";
-
-        var nombre = User.FindFirst("fullName")?.Value
-            ?? "Cajero Turno Matutino";
-
-        return (usuario, nombre);
-    }
 }
