@@ -13,7 +13,6 @@ export const headerNavigation: NavigationItem[] = [
     label: 'Catálogo',
     children: [
       { label: 'Empleados', to: '/catalogs/employees' },
-      { label: 'Cuentas', to: '/catalogs/accounts' },
       { label: 'Conceptos de Cobro', to: '/catalogs/concepts' },
     ],
   },
@@ -34,7 +33,6 @@ export const sidebarNavigation: NavigationItem[] = [
     label: 'Catálogos',
     children: [
       { label: 'Empleados', to: '/catalogs/employees' },
-      { label: 'Cuentas', to: '/catalogs/accounts' },
       { label: 'Conceptos de Cobro', to: '/catalogs/concepts' },
     ],
   },
