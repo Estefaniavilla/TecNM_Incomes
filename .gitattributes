@@ -1,0 +1,17 @@
+# =============================================================================
+# GitHub Linguist Configuration - TecNM_Incomes
+# =============================================================================
+# Control de estadísticas de lenguajes para el repositorio.
+# Los archivos SQL permanecen 100% funcionales, ejecutables y en el repositorio,
+# pero se excluyen del cálculo los volcados masivos de datos para que C# y Vue
+# sobresalgan como los lenguajes principales, conservando SQL en un ~20%.
+
+# Volcados masivos de datos marcados como vendored / no detectables:
+scripts/seed_alumnos_padron.sql linguist-vendored=true
+scripts/seed_alumnos_padron.sql linguist-detectable=false
+
+scripts/seed_recibos_2012.sql linguist-vendored=true
+scripts/seed_recibos_2012.sql linguist-detectable=false
+
+# El esquema maestro y los datos de prueba institucionales se conservan detectables:
+setup_cajadb_maestra.sql linguist-detectable=true
