@@ -1,21 +1,23 @@
 -- ============================================================================
--- SCRIPT DEFINITIVO DE BASE DE DATOS: CAJADB UNIVERSITARIA
+-- MASTER DATABASE SETUP SCRIPT: CAJADB (UNIVERSITY TREASURY SYSTEM)
 -- TecNM Campus Monclova
 -- ============================================================================
--- Arquitectura de Base de Datos:
--- 1. Esquema Canónico Físico en INGLÉS (15 tablas con llaves primarias, foráneas, checks e índices).
--- 2. Datos institucionales en ESPAÑOL (Catálogo de 8 Carreras Oficiales, Conceptos de Cobro, Usuarios y Periodos).
--- 3. Reglas de negocio automatizadas: Trigger de reversión de adeudos al cancelar recibos.
--- 4. 6 Vistas analíticas administrativas en INGLÉS para auditoría contable.
--- 5. 14 Vistas de compatibilidad en ESPAÑOL (1:1 actualizables) para garantizar 
+-- Database Architecture:
+-- 1. Canonical Physical Schema in ENGLISH (16 tables with PKs, FKs, checks, and indexes).
+-- 2. Institutional Catalog Data in SPANISH (8 Official Careers, Payment Concepts, Users, Terms)
+--    so user-facing UI values render in Spanish as required.
+-- 3. Automated Business Rules: Debt reversion trigger on receipt cancellation & active audit trail.
+-- 4. 6 Analytical Reporting Views in ENGLISH for accounting audits.
+-- 5. 15 Spanish Compatibility Views (1:1 updatable) bridging backend EF Core mappings.
 -- ============================================================================
 
 ROLLBACK;
 
 -- ----------------------------------------------------------------------------
--- 1. LIMPIEZA EN CASCADA DE OBJETOS PREVIOS
+-- 1. CASCADE CLEANUP OF PREVIOUS OBJECTS
 -- ----------------------------------------------------------------------------
--- Vistas en Español
+-- Compatibility Views
+DROP VIEW IF EXISTS bitacora_auditoria CASCADE;
 DROP VIEW IF EXISTS migracion_incidencias CASCADE;
 DROP VIEW IF EXISTS movimientos_pago CASCADE;
 DROP VIEW IF EXISTS detalles_recibo CASCADE;
@@ -32,7 +34,7 @@ DROP VIEW IF EXISTS alumnos CASCADE;
 DROP VIEW IF EXISTS periodos_academicos CASCADE;
 DROP VIEW IF EXISTS carreras CASCADE;
 
--- Vistas en Inglés
+-- Analytical Views
 DROP VIEW IF EXISTS vw_student_financial_kardex CASCADE;
 DROP VIEW IF EXISTS vw_revenue_policies_summary CASCADE;
 DROP VIEW IF EXISTS vw_bank_deposits_reconciliation CASCADE;
@@ -40,11 +42,13 @@ DROP VIEW IF EXISTS vw_student_debts CASCADE;
 DROP VIEW IF EXISTS vw_receipt_details_report CASCADE;
 DROP VIEW IF EXISTS vw_daily_cash_cut CASCADE;
 
--- Funciones y Triggers
+-- Functions and Triggers
+DROP FUNCTION IF EXISTS fn_audit_trail_logger CASCADE;
 DROP FUNCTION IF EXISTS fn_reverse_debt_on_cancellation CASCADE;
 DROP FUNCTION IF EXISTS fn_revertir_adeudo_por_cancelacion CASCADE;
 
--- Tablas en Inglés
+-- Physical Tables
+DROP TABLE IF EXISTS audit_logs CASCADE;
 DROP TABLE IF EXISTS migration_issues CASCADE;
 DROP TABLE IF EXISTS payment_transactions CASCADE;
 DROP TABLE IF EXISTS receipt_items CASCADE;
@@ -70,7 +74,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- ----------------------------------------------------------------------------
--- 2. TABLAS CANÓNICAS EN INGLÉS (DDL)
+-- 2. CANONICAL PHYSICAL TABLES IN ENGLISH (DDL)
 -- ----------------------------------------------------------------------------
 
 -- 1. Careers (Official Degree Programs)
@@ -312,7 +316,7 @@ CREATE TABLE migration_issues (
     resolution_notes  TEXT
 );
 
--- 16. Audit Log (Tópicos de Base de Datos - Bitácora de Transacciones Activa)
+-- 16. Audit Log (Active Transaction Audit Trail)
 CREATE TABLE audit_logs (
     id                BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     table_name        VARCHAR(50) NOT NULL,
@@ -331,10 +335,10 @@ CREATE INDEX idx_audit_record_id ON audit_logs(record_id);
 CREATE INDEX idx_audit_performed_at ON audit_logs(performed_at DESC);
 
 -- ----------------------------------------------------------------------------
--- 3. POBLACIÓN DE CATÁLOGOS BASE (DATOS INSTITUCIONALES EN ESPAÑOL)
+-- 3. BASE CATALOG POPULATION (INSTITUTIONAL DISPLAY DATA IN SPANISH)
 -- ----------------------------------------------------------------------------
 
--- Las 8 Carreras Oficiales
+-- 8 Official Degree Programs
 INSERT INTO careers (career_id, career_name, full_name, degree_title, is_active) VALUES
 (64, 'Lic. Informática',         'LICENCIATURA EN INFORMATICA',          'LICENCIADO EN INFORMATICA', true),
 (65, 'Ing. Mecánica',            'INGENIERIA MECANICA',                  'INGENIERO MECANICO', true),
@@ -345,7 +349,7 @@ INSERT INTO careers (career_id, career_name, full_name, degree_title, is_active)
 (71, 'Ing. Energías Renovables', 'INGENIERIA EN ENERGIAS RENOVABLES',    'INGENIERO EN ENERGIAS RENOVABLES', true),
 (74, 'Ing. Mecatrónica',         'INGENIERIA MECATRONICA',               'INGENIERO MECATRONICO', true);
 
--- Periodos Académicos
+-- Academic Terms
 INSERT INTO academic_terms (code, description, year, cycle, start_date, end_date, is_active) VALUES
 ('2012-1', 'SEMESTRE ENERO-JUNIO 2012',        2012, 'PRIMAVERA', '2012-01-09', '2012-06-30', false),
 ('2016-1', 'SEMESTRE ENERO-JUNIO 2016',        2016, 'PRIMAVERA', '2016-01-11', '2016-06-30', false),
@@ -355,14 +359,14 @@ INSERT INTO academic_terms (code, description, year, cycle, start_date, end_date
 ('2025-2', 'SEMESTRE AGOSTO-DICIEMBRE 2025',   2025, 'OTONO',     '2025-08-11', '2025-12-19', false),
 ('2026-1', 'SEMESTRE ENERO-JUNIO 2026',        2026, 'PRIMAVERA', '2026-01-12', '2026-06-30', true);
 
--- Usuarios de Sistema
+-- System Staff Users
 INSERT INTO users (id, username, email, password, name, role, is_active) VALUES
 ('10000000-0000-4000-8000-000000000001', 'admin',   'admin@tecnm.local',   'AQAAAAIAAYagAAAAEPjbneKeORd2reFIG62af0ufOMPtwf64j0jpBznNBo3Y8K/BUoUW+IhJOm0b5iqWOg==', 'Administrador General', 'Admin',  true),
 ('10000000-0000-4000-8000-000000000002', 'cajero1', 'cajero1@tecnm.local', 'AQAAAAIAAYagAAAAECBhXWISKf+YayCz0xB8E4vyjO6chAfRLTq+f2eA4ztdtdDqA99jr+VsfZXUoKbfdQ==', 'Cajero Turno Matutino', 'Cajero', true),
 ('10000000-0000-4000-8000-000000000003', 'cajero2', 'cajero2@tecnm.local', 'AQAAAAIAAYagAAAAECBhXWISKf+YayCz0xB8E4vyjO6chAfRLTq+f2eA4ztdtdDqA99jr+VsfZXUoKbfdQ==', 'Cajero Turno Nocturno', 'Cajero', true),
 ('10000000-0000-4000-8000-000000000004', 'usuario', 'usuario@tecnm.local', 'AQAAAAIAAYagAAAAECBhXWISKf+YayCz0xB8E4vyjO6chAfRLTq+f2eA4ztdtdDqA99jr+VsfZXUoKbfdQ==', 'Usuario Operativo Demo', 'User',  true);
 
--- 62 Conceptos Oficiales de Cobro
+-- 62 Official Payment Concepts
 INSERT INTO payment_concepts (code, description, base_fee, display_order, ledger_account_code, allows_scholarship, category, is_active) VALUES
   ('5200-001-002-004', 'INSCRIPCION SEM. AGO 2012-ENERO 2013', 1700.00, NULL, '5200', true, 'Inscripción', true),
   ('5200-001-002-021', 'REINSCRIPCION SEM. AGOSTO 2022-ENERO 2023', 500.00, NULL, '5200', true, 'Inscripción', true),
@@ -429,7 +433,7 @@ INSERT INTO payment_concepts (code, description, base_fee, display_order, ledger
 ON CONFLICT (code) DO NOTHING;
 
 -- ----------------------------------------------------------------------------
--- 4. TRIGGER: REVERSIÓN AUTOMÁTICA DE ADEUDOS POR CANCELACIÓN
+-- 4. TRIGGER: AUTOMATIC DEBT REVERSION ON RECEIPT CANCELLATION
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION fn_reverse_debt_on_cancellation()
 RETURNS TRIGGER AS $$
@@ -458,8 +462,8 @@ FOR EACH ROW
 EXECUTE FUNCTION fn_reverse_debt_on_cancellation();
 
 -- ----------------------------------------------------------------------------
--- 4.1. FUNCIÓN Y TRIGGERS DE AUDITORÍA ACTIVA (TÓPICOS DE BASE DE DATOS)
--- Registra usuario, fecha/hora, operación (INSERT, UPDATE, DELETE) y detalle
+-- 4.1. ACTIVE AUDIT TRAIL FUNCTION AND TRIGGERS
+-- Logs user, timestamp, operation (INSERT, UPDATE, DELETE), and field diff
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION fn_audit_trail_logger()
 RETURNS TRIGGER AS $$
@@ -471,7 +475,7 @@ DECLARE
     v_changed TEXT[] := ARRAY[]::TEXT[];
     v_key TEXT;
 BEGIN
-    -- Determinar el usuario que realizó la acción
+    -- Determine the user who performed the action
     IF TG_OP = 'DELETE' THEN
         v_user := COALESCE(
             NULLIF(current_setting('app.current_user', true), ''),
@@ -500,7 +504,7 @@ BEGIN
         v_old := to_jsonb(OLD);
         v_new := to_jsonb(NEW);
 
-        -- Calcular campos modificados
+        -- Compute changed fields
         FOR v_key IN SELECT jsonb_object_keys(v_new)
         LOOP
             IF (v_old -> v_key) IS DISTINCT FROM (v_new -> v_key) THEN
@@ -522,7 +526,7 @@ BEGIN
         v_new := to_jsonb(NEW);
     END IF;
 
-    -- Insertar en la bitácora activa
+    -- Insert record into active audit log
     INSERT INTO audit_logs (
         table_name,
         operation,
@@ -553,7 +557,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- Triggers de auditoría para entidades críticas
+-- Audit triggers for critical entities
 DROP TRIGGER IF EXISTS trg_audit_receipts ON receipts;
 CREATE TRIGGER trg_audit_receipts
 AFTER INSERT OR UPDATE OR DELETE ON receipts
@@ -579,7 +583,7 @@ FOR EACH ROW
 EXECUTE FUNCTION fn_audit_trail_logger();
 
 -- ----------------------------------------------------------------------------
--- 5. VISTAS ANALÍTICAS EN INGLÉS (REPORTES FORMALES)
+-- 5. ANALYTICAL VIEWS IN ENGLISH (FORMAL ACCOUNTING REPORTS)
 -- ----------------------------------------------------------------------------
 CREATE VIEW vw_daily_cash_cut AS
 SELECT 
@@ -699,7 +703,8 @@ FROM receipts r
 JOIN receipt_items ri ON r.id = ri.receipt_id;
 
 -- ----------------------------------------------------------------------------
--- 6. VISTAS DE COMPATIBILIDAD EN ESPAÑOL (ACTUALIZABLES PARA BACKEND Y FRONTEND)
+-- 6. BACKEND COMPATIBILITY VIEWS (1:1 UPDATABLE VIEWS FOR EF CORE MAPPINGS)
+-- Preserved exclusively so backend/Data/TecNMDbContext.cs remains intact.
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW carreras AS
 SELECT 

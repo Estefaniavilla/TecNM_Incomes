@@ -6,7 +6,7 @@ $excelFiles = @(
     "C:/Users/Usuario/.gemini/antigravity/brain/0dbfb61d-6959-4e2c-b819-94fc2eb95fa2/.user_uploaded/media_1795493808177_8a984a3d.xlsx",
     "C:/Users/Usuario/.gemini/antigravity/brain/0dbfb61d-6959-4e2c-b819-94fc2eb95fa2/.user_uploaded/media_1795495526395_a3c63928.xlsx"
 )
-$outputSql = "scripts/seed_alumnos_padron.sql"
+$outputSql = "scripts/seed_students_registry.sql"
 
 $enc1252 = [System.Text.Encoding]::GetEncoding(1252)
 $encUtf8 = [System.Text.Encoding]::UTF8
@@ -23,7 +23,7 @@ function Fix-Encoding([string]$text) {
     return $text
 }
 
-# Las 8 carreras oficiales del TecNM
+# Official TecNM 8 Degree Programs
 $carrerasMap = @{
     "64" = "Lic. Informática"
     "65" = "Ing. Mecánica"
@@ -109,10 +109,10 @@ foreach ($zipPath in $excelFiles) {
 
 $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine("-- ============================================================================")
-[void]$sb.AppendLine("-- Carga y Actualizacion de Alumnos Oficiales TecNM (Padron Consolidado)")
-[void]$sb.AppendLine("-- Total de alumnos unicos procesados: " + $sqlRows.Count)
+[void]$sb.AppendLine("-- SEED: Official TecNM Students Registry (Consolidated Roster)")
+[void]$sb.AppendLine("-- Total unique students processed: " + $sqlRows.Count)
 [void]$sb.AppendLine("-- ============================================================================")
-[void]$sb.AppendLine("INSERT INTO alumnos (matricula, nombre_completo, nombres, apellidos, sexo, id_carrera, carrera, semestre, turno, cuenta_a, estatus, tiene_beca, porcentaje_beca)")
+[void]$sb.AppendLine("INSERT INTO students (student_id, full_name, first_name, last_name, gender, career_id, career_name, semester, shift, internal_account_number, academic_status, has_scholarship, scholarship_percentage)")
 [void]$sb.AppendLine("VALUES")
 
 for ($j = 0; $j -lt $sqlRows.Count; $j++) {
@@ -120,11 +120,11 @@ for ($j = 0; $j -lt $sqlRows.Count; $j++) {
     [void]$sb.AppendLine($sqlRows[$j] + $suffix)
 }
 
-[void]$sb.AppendLine("ON CONFLICT (matricula) DO UPDATE SET")
-[void]$sb.AppendLine("    cuenta_a = COALESCE(EXCLUDED.cuenta_a, alumnos.cuenta_a),")
-[void]$sb.AppendLine("    id_carrera = COALESCE(EXCLUDED.id_carrera, alumnos.id_carrera),")
-[void]$sb.AppendLine("    carrera = CASE WHEN EXCLUDED.id_carrera IS NOT NULL THEN EXCLUDED.carrera ELSE alumnos.carrera END,")
-[void]$sb.AppendLine("    semestre = EXCLUDED.semestre;")
+[void]$sb.AppendLine("ON CONFLICT (student_id) DO UPDATE SET")
+[void]$sb.AppendLine("    internal_account_number = COALESCE(EXCLUDED.internal_account_number, students.internal_account_number),")
+[void]$sb.AppendLine("    career_id = COALESCE(EXCLUDED.career_id, students.career_id),")
+[void]$sb.AppendLine("    career_name = CASE WHEN EXCLUDED.career_id IS NOT NULL THEN EXCLUDED.career_name ELSE students.career_name END,")
+[void]$sb.AppendLine("    semester = EXCLUDED.semester;")
 
 [System.IO.File]::WriteAllText($outputSql, $sb.ToString(), [System.Text.Encoding]::UTF8)
-Write-Output "Exito: $($sqlRows.Count) alumnos consolidados guardados en $outputSql"
+Write-Output "Success: $($sqlRows.Count) consolidated students saved to $outputSql"

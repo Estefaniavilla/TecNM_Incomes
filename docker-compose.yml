@@ -1,7 +1,7 @@
 services:
   # ============================================================================
-  # 1. Base de Datos PostgreSQL 17 - cajadb
-  # Inicializa automáticamente con setup_cajadb_maestra.sql (13 tablas y vistas)
+  # 1. PostgreSQL 17 Database - cajadb
+  # Automatically initializes with setup_cajadb_master.sql (16 tables & views)
   # ============================================================================
   db:
     image: postgres:17-alpine
@@ -15,10 +15,10 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./setup_cajadb_maestra.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-      - ./scripts/seed_alumnos_padron.sql:/docker-entrypoint-initdb.d/02-alumnos.sql:ro
-      - ./scripts/seed_previos_completo.sql:/docker-entrypoint-initdb.d/03-previos.sql:ro
-      - ./scripts/seed_recibos_2012.sql:/docker-entrypoint-initdb.d/04-recibos-2012.sql:ro
+      - ./setup_cajadb_master.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./scripts/seed_students_registry.sql:/docker-entrypoint-initdb.d/02-students.sql:ro
+      - ./scripts/seed_previous_receipts.sql:/docker-entrypoint-initdb.d/03-previous-receipts.sql:ro
+      - ./scripts/seed_receipts_2012.sql:/docker-entrypoint-initdb.d/04-receipts-2012.sql:ro
     networks:
       - app-network
 

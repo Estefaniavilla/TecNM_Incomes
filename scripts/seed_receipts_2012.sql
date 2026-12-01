@@ -1,11 +1,11 @@
 -- ============================================================================
--- SEED: CARGA DE RECIBOS HISTORICOS CICLO 2012-1
--- Sistema de Control de Caja Universitaria - TecNM Campus Monclova
--- Total de Recibos: 965 | Total de Partidas: 1999
+-- SEED: HISTORICAL RECEIPTS LOAD CYCLE 2012-1
+-- University Treasury Control System - TecNM Campus Monclova
+-- Total Receipts: 965 | Total Line Items: 1999
 -- ============================================================================
 BEGIN;
 
--- 1. CONCEPTOS DE COBRO COMPLEMENTARIOS
+-- 1. COMPLEMENTARY PAYMENT CONCEPTS
 INSERT INTO payment_concepts (code, description, base_fee, display_order, ledger_account_code, allows_scholarship, category, is_active) VALUES
 ('5400-001-002-0037', 'INSCRIPCION SEM. FEB-JUL 2012', 1700.00, NULL, '5400', true, 'Inscripción', true),
 ('5400-001-002-0038', 'DESCUENTO DE INSCRIPCION', 100.00, NULL, '5400', true, 'Descuentos', true),
@@ -26,7 +26,7 @@ INSERT INTO payment_concepts (code, description, base_fee, display_order, ledger
 ('5200-004-009-029', 'RECARGOS POR INSCRIPCION', 200.00, NULL, '5200', true, 'Recargos', true)
 ON CONFLICT (code) DO NOTHING;
 
--- 2. ASEGURAR REGISTRO DE ALUMNOS EN PADRON
+-- 2. ENSURE STUDENTS EXIST IN REGISTRY
 INSERT INTO students (student_id, full_name, first_name, last_name, gender, career_id, career_name, semester, shift, internal_account_number, academic_status, has_scholarship, scholarship_percentage) VALUES
 ('I11050186', 'GUZMAN GUAJARDO BRANDO ISRAEL', 'GUZMAN GUAJARDO BRANDO ISRAEL', NULL, NULL, 69, 'Ing. Informática', 2, 'Matutino', NULL, 'Inscrito', false, 0.00),
 ('I11050180', 'DELGADILLO GELACIO IRMA BERENICE', 'DELGADILLO GELACIO IRMA BERENICE', NULL, NULL, 69, 'Ing. Informática', 1, 'Nocturno', NULL, 'Inscrito', false, 0.00),
@@ -942,7 +942,7 @@ INSERT INTO students (student_id, full_name, first_name, last_name, gender, care
 ('I09E20094', 'CERDA HERNANDEZ TANIA DEYANIRA', 'CERDA HERNANDEZ TANIA DEYANIRA', NULL, NULL, 64, 'Lic. Informática', 6, 'Nocturno', NULL, 'Inscrito', false, 0.00)
 ON CONFLICT (student_id) DO NOTHING;
 
--- 3. CONTROL DE FOLIOS
+-- 3. FOLIO CONTROL
 INSERT INTO receipt_folios (folio_number, series) VALUES
 (6001, 'A'),
 (6002, 'A'),
@@ -1914,7 +1914,7 @@ INSERT INTO receipt_folios (folio_number, series) VALUES
 (6965, 'A')
 ON CONFLICT (folio_number) DO NOTHING;
 
--- 4. RECIBOS DE CAJA, PARTIDAS FACTURADAS Y MOVIMIENTOS DE PAGO
+-- 4. CASHIER RECEIPTS, LINE ITEMS, AND PAYMENT TRANSACTIONS
 INSERT INTO receipts (id, folio_number, issued_at, effective_payment_date, student_id, student_name, student_career, student_semester, student_shift, payment_method, bank_reference, subtotal, discount_total, total, status_code, status, receipt_type, cancellation_reason, cancelled_at, cashier_username, cashier_name) VALUES
 ('c0000000-0000-0000-0000-000000000001', '6001', '2012-01-23 00:00:00-06', '2012-01-23 00:00:00-06', 'I11050186', 'GUZMAN GUAJARDO BRANDO ISRAEL', 'Ing. Informática', 2, 'Matutino', 'EFECTIVO', '0', 1700.00, 0.00, 1700.00, 1, 'REGISTRADO', 'DEFINITIVO', NULL, NULL, 'admin', 'Administrador General'),
 ('c0000000-0000-0000-0000-000000000002', '6002', '2012-01-23 00:00:00-06', '2012-01-23 00:00:00-06', 'I11050180', 'DELGADILLO GELACIO IRMA BERENICE', 'Ing. Informática', 1, 'Nocturno', 'EFECTIVO', '0', 1700.00, 100.00, 1600.00, 1, 'REGISTRADO', 'DEFINITIVO', NULL, NULL, 'cajero2', 'Cajero Turno Nocturno'),

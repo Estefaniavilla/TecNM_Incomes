@@ -1,4 +1,4 @@
-Add-Type -AssemblyName System.IO.Compression.FileSystem
+﻿Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $zipPath = "C:/Users/Usuario/.gemini/antigravity/brain/0dbfb61d-6959-4e2c-b819-94fc2eb95fa2/.user_uploaded/media_1795297236267_6b89c64c.xlsx"
 $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
@@ -27,7 +27,7 @@ $zip.Dispose()
 
 $rows = $sXml.worksheet.sheetData.row
 
-# Solo las 8 carreras oficiales iniciales
+# 8 official degree programs only
 $carrerasMap = @{
     "64" = "Lic. Informática"
     "65" = "Ing. Mecánica"
@@ -77,11 +77,11 @@ for ($i = 1; $i -lt $rows.Count; $i++) {
         $tur = "Matutino"
     }
 
-    # Si no tiene carrera válida de las 8 iniciales, es NULL y 'Sin Asignar'
+    # If no valid career among the 8 official programs, set NULL and 'Sin Asignar'
     $cId = if ($carrerasMap.ContainsKey($car)) { $car } else { "NULL" }
     $cNom = if ($carrerasMap.ContainsKey($car)) { $carrerasMap[$car] } else { "Sin Asignar" }
 
-    # Si no tiene matrícula o es '0', se establece como 'SIN_ASIGNAR'
+    # If student_id is missing or '0', normalize as 'SIN_ASIGNAR'
     if ($mat -eq "" -or $mat -eq "0") {
         $mat = "SIN_ASIGNAR"
         $cId = "NULL"
@@ -149,44 +149,44 @@ for ($i = 1; $i -lt $rows.Count; $i++) {
     $recibosData[$folStr].Add($rowItem)
 }
 
-Write-Host "Unique Alumnos con matrícula: $($uniqueAlumnos.Count)"
+Write-Host "Unique students with ID: $($uniqueAlumnos.Count)"
 Write-Host "Unique Folios: $($uniqueFolios.Count)"
-Write-Host "Unique Cuentas: $($uniqueCuentas.Count)"
+Write-Host "Unique Concepts: $($uniqueCuentas.Count)"
 Write-Host "Total Receipts: $($foliosList.Count)"
 
-$sqlFile = "scripts/seed_previos_completo.sql"
+$sqlFile = "scripts/seed_previous_receipts.sql"
 $writer = New-Object System.IO.StreamWriter($sqlFile, $false, [System.Text.Encoding]::UTF8)
 
 $writer.WriteLine("-- ============================================================================")
-$writer.WriteLine("-- SEED COMPLETO DE PREVIOS (HOJA PREVIO EXCEL TECNM)")
-$writer.WriteLine("-- Carreras exclusivas: 8 carreras oficiales (sin carrera 0)")
-$writer.WriteLine("-- Alumnos sin matrícula normalizados como 'SIN_ASIGNAR'")
+$writer.WriteLine("-- SEED: PREVIOUS RECEIPTS (TECNM EXCEL PREVIOUS SHEET)")
+$writer.WriteLine("-- Careers: 8 official degree programs (excluding career 0)")
+$writer.WriteLine("-- Students without ID normalized as 'SIN_ASIGNAR'")
 $writer.WriteLine("-- ============================================================================")
 $writer.WriteLine("BEGIN;")
 $writer.WriteLine("")
 
-# 1. Conceptos de cobro complementarios
-$writer.WriteLine("-- 1. CONCEPTOS DE COBRO COMPLEMENTARIOS DE LA HOJA PREVIO")
+# 1. Complementary payment concepts
+$writer.WriteLine("-- 1. COMPLEMENTARY PAYMENT CONCEPTS FROM PREVIOUS RECEIPTS SHEET")
 $cuentaLines = @()
 foreach ($cta in $uniqueCuentas.Keys) {
     $costo = [decimal]$uniqueCuentas[$cta]
     $ref = if ($cta.StartsWith("5200")) { "5200" } else { "5400" }
     $cuentaLines += "('$cta', 'Trámite o Cuota Institucional $cta', $costo.00, NULL, '$ref', true, 'Inscripción', true)"
 }
-$writer.WriteLine("INSERT INTO conceptos_cobro (clave, descripcion, cuota_base, orden, cuenta_referencia, aplica_beca, categoria, is_active) VALUES")
+$writer.WriteLine("INSERT INTO payment_concepts (code, description, base_fee, display_order, ledger_account_code, allows_scholarship, category, is_active) VALUES")
 $writer.WriteLine(($cuentaLines -join ",`n"))
-$writer.WriteLine("ON CONFLICT (clave) DO NOTHING;")
+$writer.WriteLine("ON CONFLICT (code) DO NOTHING;")
 $writer.WriteLine("")
 
-# 2. Alumno SIN_ASIGNAR
-$writer.WriteLine("-- 2. REGISTRO MAESTRO PARA ALUMNOS SIN MATRÍCULA ASIGNADA")
-$writer.WriteLine("INSERT INTO alumnos (matricula, nombre_completo, id_carrera, carrera, semestre, turno, estatus, tiene_beca, porcentaje_beca)")
+# 2. Student SIN_ASIGNAR
+$writer.WriteLine("-- 2. MASTER RECORD FOR UNASSIGNED STUDENTS")
+$writer.WriteLine("INSERT INTO students (student_id, full_name, career_id, career_name, semester, shift, academic_status, has_scholarship, scholarship_percentage)")
 $writer.WriteLine("VALUES ('SIN_ASIGNAR', 'SIN ASIGNAR', NULL, 'Sin Asignar', 1, 'Matutino', 'Inscrito', false, 0.00)")
-$writer.WriteLine("ON CONFLICT (matricula) DO NOTHING;")
+$writer.WriteLine("ON CONFLICT (student_id) DO NOTHING;")
 $writer.WriteLine("")
 
-# 3. Padrón de Alumnos con matrícula
-$writer.WriteLine("-- 3. PADRÓN DE ALUMNOS CON MATRÍCULA")
+# 3. Students Registry in batches of 500
+$writer.WriteLine("-- 3. STUDENTS REGISTRY")
 $alumnosKeys = @($uniqueAlumnos.Keys)
 for ($i = 0; $i -lt $alumnosKeys.Count; $i += 500) {
     $batch = @()
@@ -203,15 +203,15 @@ for ($i = 0; $i -lt $alumnosKeys.Count; $i += 500) {
         $batch += "('$m', '$n', $cid, '$cnom', $s, '$t', 'Inscrito', false, 0.00)"
     }
     if ($batch.Count -gt 0) {
-        $writer.WriteLine("INSERT INTO alumnos (matricula, nombre_completo, id_carrera, carrera, semestre, turno, estatus, tiene_beca, porcentaje_beca) VALUES")
+        $writer.WriteLine("INSERT INTO students (student_id, full_name, career_id, career_name, semester, shift, academic_status, has_scholarship, scholarship_percentage) VALUES")
         $writer.WriteLine(($batch -join ",`n"))
-        $writer.WriteLine("ON CONFLICT (matricula) DO NOTHING;")
+        $writer.WriteLine("ON CONFLICT (student_id) DO NOTHING;")
         $writer.WriteLine("")
     }
 }
 
-# 4. Folios en lotes de 1000
-$writer.WriteLine("-- 4. CONTROL DE FOLIOS")
+# 4. Folios in batches of 1000
+$writer.WriteLine("-- 4. FOLIO CONTROL")
 $foliosKeys = @($uniqueFolios.Keys)
 for ($i = 0; $i -lt $foliosKeys.Count; $i += 1000) {
     $batch = @()
@@ -220,14 +220,14 @@ for ($i = 0; $i -lt $foliosKeys.Count; $i += 1000) {
         $f = $foliosKeys[$j]
         $batch += "($f, 'A')"
     }
-    $writer.WriteLine("INSERT INTO folios (numero_folio, serie) VALUES")
+    $writer.WriteLine("INSERT INTO receipt_folios (folio_number, series) VALUES")
     $writer.WriteLine(($batch -join ",`n"))
-    $writer.WriteLine("ON CONFLICT (numero_folio) DO NOTHING;")
+    $writer.WriteLine("ON CONFLICT (folio_number) DO NOTHING;")
     $writer.WriteLine("")
 }
 
-# 5. Recibos, Detalles y Movimientos de Pago en lotes de 400
-$writer.WriteLine("-- 5. RECIBOS, DETALLES Y MOVIMIENTOS DE PAGO")
+# 5. Receipts, Line Items, and Payment Transactions in batches of 400
+$writer.WriteLine("-- 5. RECEIPTS, LINE ITEMS, AND PAYMENT TRANSACTIONS")
 $guidIdx = 0
 
 for ($i = 0; $i -lt $foliosList.Count; $i += 400) {
@@ -274,7 +274,7 @@ for ($i = 0; $i -lt $foliosList.Count; $i += 400) {
             $cant = $it.Cantidad
             $precio = $it.Precio
             $sub = $it.Subtotal
-            $batchDetalles += "('$reciboUuid', (SELECT id FROM conceptos_cobro WHERE clave = '$cKey' LIMIT 1), 'Partida Folio $folKey ($cKey)', $cant, $precio.00, 0.00, $sub.00, '2016-1')"
+            $batchDetalles += "('$reciboUuid', (SELECT id FROM payment_concepts WHERE code = '$cKey' LIMIT 1), 'Partida Folio $folKey ($cKey)', $cant, $precio.00, 0.00, $sub.00, '2016-1')"
         }
         
         if ($total -gt 0) {
@@ -282,28 +282,28 @@ for ($i = 0; $i -lt $foliosList.Count; $i += 400) {
         }
     }
     
-    $writer.WriteLine("INSERT INTO recibos (id, folio_administrativo, fecha_operacion, alumno_matricula, alumno_nombre, alumno_carrera, alumno_semestre, alumno_turno, metodo_pago, referencia_bancaria, subtotal, descuento_total, total, status, estado, tipo_recibo, cajero_usuario, cajero_nombre) VALUES")
+    $writer.WriteLine("INSERT INTO receipts (id, folio_number, issued_at, student_id, student_name, student_career, student_semester, student_shift, payment_method, bank_reference, subtotal, discount_total, total, status_code, status, receipt_type, cashier_username, cashier_name) VALUES")
     $writer.WriteLine(($batchRecibos -join ",`n"))
     $writer.WriteLine("ON CONFLICT (id) DO NOTHING;")
     $writer.WriteLine("")
     
     if ($batchDetalles.Count -gt 0) {
-        $writer.WriteLine("INSERT INTO detalles_recibo (recibo_id, concepto_id, descripcion, cantidad, cuota_unitario, descuento_beca, importe_total, periodo_ano) VALUES")
+        $writer.WriteLine("INSERT INTO receipt_items (receipt_id, concept_id, description, quantity, unit_price, scholarship_discount, total_amount, academic_term) VALUES")
         $writer.WriteLine(($batchDetalles -join ",`n"))
         $writer.WriteLine(";")
         $writer.WriteLine("")
     }
     
     if ($batchMovimientos.Count -gt 0) {
-        $writer.WriteLine("INSERT INTO movimientos_pago (recibo_id, forma_pago, referencia_bancaria, monto, fecha_movimiento, cajero_usuario) VALUES")
+        $writer.WriteLine("INSERT INTO payment_transactions (receipt_id, payment_method, reference_number, amount, transaction_date, cashier_username) VALUES")
         $writer.WriteLine(($batchMovimientos -join ",`n"))
         $writer.WriteLine(";")
         $writer.WriteLine("")
     }
 }
 
-$writer.WriteLine("-- 6. SINCRONIZACIÓN DE LA SECUENCIA DE RECIBOS")
-$writer.WriteLine("SELECT setval('recibos_numero_recibo_seq', COALESCE((SELECT MAX(numero_recibo) FROM recibos), 128450));")
+$writer.WriteLine("-- 6. RECEIPT SEQUENCE SYNCHRONIZATION")
+$writer.WriteLine("SELECT setval('receipt_number_seq', COALESCE((SELECT MAX(receipt_number) FROM receipts), 128450));")
 $writer.WriteLine("")
 $writer.WriteLine("COMMIT;")
 

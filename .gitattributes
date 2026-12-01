@@ -1,6 +1,6 @@
 # GitHub Linguist Configuration - TecNM_Incomes
 # Exclude large SQL seed files from repository language statistics while keeping
-# setup_cajadb_maestra.sql detectable so SQL remains visible as a small percentage (~3%).
+# setup_cajadb_master.sql detectable so SQL remains visible as a small percentage (~3%).
 
 scripts/*.sql linguist-vendored linguist-detectable=false
-setup_cajadb_maestra.sql linguist-detectable
+setup_cajadb_master.sql linguist-detectable

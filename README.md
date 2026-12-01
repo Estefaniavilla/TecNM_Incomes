@@ -241,7 +241,7 @@ TecNM_Incomes/
 │
 ├── .gitignore                           # Exclusión de binarios, dependencias y caches
 ├── docker-compose.yml                   # Orquestación de servicios (DB 5432, API 6040, Web 6030)
-├── setup_cajadb_maestra.sql             # Script SQL maestro para inicialización de cajadb
+├── setup_cajadb_master.sql              # Script SQL maestro para inicialización de cajadb
 ├── AUTH.md                              # Estándar de autenticación y seguridad
 ├── BACKEND_ARCHITECTURE.md              # Lineamientos arquitectónicos de .NET 10
 ├── FRONTEND_ARCHITECTURE.md             # Lineamientos arquitectónicos de Vue 3
