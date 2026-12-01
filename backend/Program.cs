@@ -6,17 +6,17 @@ using Microsoft.IdentityModel.Tokens;
 using TecNM.Api.Core.Entities;
 using TecNM.Api.Data;
 using TecNM.Api.Modules.Auth;
-using TecNM.Api.Modules.Caja;
-using TecNM.Api.Modules.ConceptosCobro;
-using TecNM.Api.Modules.Recibos;
-using TecNM.Api.Modules.Alumnos;
-using TecNM.Api.Modules.Polizas;
+using TecNM.Api.Modules.Cashier;
+using TecNM.Api.Modules.BillingConcepts;
+using TecNM.Api.Modules.Receipts;
+using TecNM.Api.Modules.Students;
+using TecNM.Api.Modules.AccountingPolicies;
 using TecNM.Api.Modules.Dashboard;
-using TecNM.Api.Modules.Reportes;
-using TecNM.Api.Modules.Adeudos;
-using TecNM.Api.Modules.Empleados;
-using TecNM.Api.Modules.Periodos;
-using TecNM.Api.Modules.Depositos;
+using TecNM.Api.Modules.Reports;
+using TecNM.Api.Modules.Debts;
+using TecNM.Api.Modules.Employees;
+using TecNM.Api.Modules.AcademicPeriods;
+using TecNM.Api.Modules.Deposits;
 
 const string FrontendCors = "Frontend";
 

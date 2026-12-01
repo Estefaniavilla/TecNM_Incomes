@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using TecNM.Api.Data;
-using TecNM.Api.Modules.Reportes.Exporters;
+using TecNM.Api.Modules.Reports.Exporters;
 
-namespace TecNM.Api.Modules.Reportes;
+namespace TecNM.Api.Modules.Reports;
 
 /// <summary>
 /// Domain service orchestrating the generation and multi-format export (PDF, CSV, Word)

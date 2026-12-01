@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace TecNM.Api.Modules.Empleados;
+namespace TecNM.Api.Modules.Employees;
 
 /// <summary>
 /// Data Transfer Object representing employee user accounts (cajeros, administradores).

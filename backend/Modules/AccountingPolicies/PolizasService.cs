@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TecNM.Api.Core.Entities;
 using TecNM.Api.Data;
 
-namespace TecNM.Api.Modules.Polizas;
+namespace TecNM.Api.Modules.AccountingPolicies;
 
 /// <summary>
 /// Domain service encapsulating daily and period-based revenue policy calculation,

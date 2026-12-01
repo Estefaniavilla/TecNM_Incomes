@@ -1,4 +1,4 @@
-namespace TecNM.Api.Modules.Adeudos;
+namespace TecNM.Api.Modules.Debts;
 
 public sealed record AdeudoItemDTO(
     long IdAdeudo,

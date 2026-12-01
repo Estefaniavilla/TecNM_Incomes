@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace TecNM.Api.Modules.ConceptosCobro;
+namespace TecNM.Api.Modules.BillingConcepts;
 
 /// <summary>
 /// RESTful Controller providing HTTP endpoints for Payment Concepts (Conceptos de Cobro) management.

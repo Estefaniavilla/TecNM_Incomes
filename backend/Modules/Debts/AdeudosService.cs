@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TecNM.Api.Core.Entities;
 using TecNM.Api.Data;
 
-namespace TecNM.Api.Modules.Adeudos;
+namespace TecNM.Api.Modules.Debts;
 
 /// <summary>
 /// Provides student debt (adeudos), overdue balance calculations, and scholarship/discount operations.

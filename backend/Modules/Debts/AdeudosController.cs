@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace TecNM.Api.Modules.Adeudos;
+namespace TecNM.Api.Modules.Debts;
 
 /// <summary>
 /// Vertical-slice controller for student debts (adeudos), debtors queries, and scholarships.

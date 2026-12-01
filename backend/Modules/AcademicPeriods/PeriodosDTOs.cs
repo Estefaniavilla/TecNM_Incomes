@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace TecNM.Api.Modules.Periodos;
+namespace TecNM.Api.Modules.AcademicPeriods;
 
 /// <summary>
 /// Data Transfer Object representing an academic term / period (Ciclo Escolar).

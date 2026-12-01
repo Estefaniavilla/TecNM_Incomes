@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TecNM.Api.Core.Entities;
 using TecNM.Api.Data;
 
-namespace TecNM.Api.Modules.Periodos;
+namespace TecNM.Api.Modules.AcademicPeriods;
 
 /// <summary>
 /// Domain service for academic periods and terms administration (Ciclos Escolares).

@@ -1,4 +1,4 @@
-namespace TecNM.Api.Modules.Caja;
+namespace TecNM.Api.Modules.Cashier;
 
 // =============================================================================
 // 1. Academic Catalogs
@@ -53,11 +53,11 @@ public sealed record CambiarMatriculaRequest(
     int? IdPeriodo = null);
 
 // =============================================================================
-// 3. Debts and Scholarships -> Decoupled to TecNM.Api.Modules.Adeudos
+// 3. Debts and Scholarships -> Decoupled to TecNM.Api.Modules.Debts
 // =============================================================================
 
 // =============================================================================
-// 4. User Accounts (Employees) -> Decoupled to TecNM.Api.Modules.Empleados
+// 4. User Accounts (Employees) -> Decoupled to TecNM.Api.Modules.Employees
 // =============================================================================
 
 // Accounting accounts -> Decoupled to TecNM.Api.Modules.Cuentas

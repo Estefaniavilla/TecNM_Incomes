@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace TecNM.Api.Modules.Reportes.Exporters;
+namespace TecNM.Api.Modules.Reports.Exporters;
 
 /// <summary>
 /// RFC 4180 compliant CSV document exporter with UTF-8 BOM encoding for seamless Microsoft Excel compatibility.

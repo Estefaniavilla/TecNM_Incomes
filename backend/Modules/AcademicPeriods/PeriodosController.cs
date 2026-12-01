@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace TecNM.Api.Modules.Periodos;
+namespace TecNM.Api.Modules.AcademicPeriods;
 
 /// <summary>
 /// RESTful Controller for managing institutional academic periods (Ciclos Escolares).

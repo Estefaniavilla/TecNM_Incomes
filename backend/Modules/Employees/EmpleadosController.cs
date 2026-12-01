@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace TecNM.Api.Modules.Empleados;
+namespace TecNM.Api.Modules.Employees;
 
 /// <summary>
 /// RESTful Controller providing HTTP endpoints for employee and cashier staff management.

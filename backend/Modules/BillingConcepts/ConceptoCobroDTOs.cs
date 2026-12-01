@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace TecNM.Api.Modules.ConceptosCobro;
+namespace TecNM.Api.Modules.BillingConcepts;
 
 /// <summary>
 /// Data Transfer Object representing a payment concept response.

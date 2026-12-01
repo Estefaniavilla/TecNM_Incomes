@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace TecNM.Api.Modules.Alumnos;
+namespace TecNM.Api.Modules.Students;
 
 /// <summary>
 /// RESTful Controller for TecNM Student Management, Indexed Search Autocomplete,

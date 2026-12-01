@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace TecNM.Api.Modules.Reportes.Exporters;
+namespace TecNM.Api.Modules.Reports.Exporters;
 
 /// <summary>
 /// Pure C# PDF 1.4 document builder for institutional financial and operational reports.

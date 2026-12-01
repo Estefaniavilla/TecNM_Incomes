@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TecNM.Api.Core.Entities;
 using TecNM.Api.Data;
 
-namespace TecNM.Api.Modules.Alumnos;
+namespace TecNM.Api.Modules.Students;
 
 /// <summary>
 /// Domain service encapsulating student roster management, indexed multi-field search,

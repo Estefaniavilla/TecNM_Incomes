@@ -1,4 +1,4 @@
-namespace TecNM.Api.Modules.Alumnos;
+namespace TecNM.Api.Modules.Students;
 
 /// <summary>
 /// Data Transfer Object representing an official student record in TecNM.

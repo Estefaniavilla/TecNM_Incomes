@@ -1,4 +1,4 @@
-namespace TecNM.Api.Modules.Reportes;
+namespace TecNM.Api.Modules.Reports;
 
 /// <summary>
 /// Supported document export formats for financial and operational reports.

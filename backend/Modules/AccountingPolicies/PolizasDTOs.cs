@@ -1,4 +1,4 @@
-namespace TecNM.Api.Modules.Polizas;
+namespace TecNM.Api.Modules.AccountingPolicies;
 
 /// <summary>
 /// Row item within a revenue policy (Póliza de Ingresos) grouped by accounting account code and concept.

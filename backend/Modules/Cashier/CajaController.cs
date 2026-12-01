@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace TecNM.Api.Modules.Caja;
+namespace TecNM.Api.Modules.Cashier;
 
 [ApiController]
 [Route("api/caja")]
@@ -12,19 +12,19 @@ public sealed class CajaController(CajaService cajaService) : ControllerBase
     // =========================================================================
 
     // =========================================================================
-    // 3. Employees and Cashiers -> Decoupled to TecNM.Api.Modules.Empleados.EmpleadosController
+    // 3. Employees and Cashiers -> Decoupled to TecNM.Api.Modules.Employees.EmpleadosController
     // =========================================================================
 
     // =========================================================================
     // 4. Academic Catalogs (Degree Programs -> AlumnosController, Periods, and Concepts)
     // =========================================================================
 
-    // Academic Periods -> Decoupled to TecNM.Api.Modules.Periodos.PeriodosController (/api/caja/periodos)
+    // Academic Periods -> Decoupled to TecNM.Api.Modules.AcademicPeriods.PeriodosController (/api/caja/periodos)
 
-    // Billing Concepts -> Decoupled to TecNM.Api.Modules.ConceptosCobro.ConceptoCobroController (/api/caja/conceptos)
+    // Billing Concepts -> Decoupled to TecNM.Api.Modules.BillingConcepts.ConceptoCobroController (/api/caja/conceptos)
 
     // =========================================================================
-    // 5. Bank Reference Analysis and Breakdown (5+5) -> Decoupled to TecNM.Api.Modules.Depositos.DepositosController (/api/caja/referencias/desglosar)
+    // 5. Bank Reference Analysis and Breakdown (5+5) -> Decoupled to TecNM.Api.Modules.Deposits.DepositosController (/api/caja/referencias/desglosar)
     // =========================================================================
 
     // =========================================================================

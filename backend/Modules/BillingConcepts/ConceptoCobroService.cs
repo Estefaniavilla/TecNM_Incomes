@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TecNM.Api.Core.Entities;
 using TecNM.Api.Data;
 
-namespace TecNM.Api.Modules.ConceptosCobro;
+namespace TecNM.Api.Modules.BillingConcepts;
 
 /// <summary>
 /// Domain service encapsulating business rules, validations, and data persistence for payment concepts.

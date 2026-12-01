@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TecNM.Api.Core.Entities;
 using TecNM.Api.Data;
 
-namespace TecNM.Api.Modules.Caja;
+namespace TecNM.Api.Modules.Cashier;
 
 public sealed class CajaService(
     TecNMDbContext dbContext)
@@ -250,13 +250,13 @@ public sealed class CajaService(
     // =========================================================================
 
     // =========================================================================
-    // 4. DISTINCTION: USER ACCOUNTS (EMPLOYEES) -> Decoupled to TecNM.Api.Modules.Empleados.EmpleadosService
+    // 4. DISTINCTION: USER ACCOUNTS (EMPLOYEES) -> Decoupled to TecNM.Api.Modules.Employees.EmpleadosService
     // =========================================================================
 
     // Accounting accounts -> Decoupled to TecNM.Api.Modules.Cuentas.CuentasService
 
     // =========================================================================
-    // 5. BANK REFERENCE ANALYSIS -> Decoupled to TecNM.Api.Modules.Depositos.DepositosService
+    // 5. BANK REFERENCE ANALYSIS -> Decoupled to TecNM.Api.Modules.Deposits.DepositosService
     // =========================================================================
 
     // =========================================================================
@@ -289,9 +289,9 @@ public sealed class CajaService(
         }
     }
 
-    // Academic Periods -> Decoupled to TecNM.Api.Modules.Periodos.PeriodosService
+    // Academic Periods -> Decoupled to TecNM.Api.Modules.AcademicPeriods.PeriodosService
 
-    // Billing Concepts -> Decoupled to TecNM.Api.Modules.ConceptosCobro.ConceptoCobroService
+    // Billing Concepts -> Decoupled to TecNM.Api.Modules.BillingConcepts.ConceptoCobroService
 
     // =========================================================================
     // 7. RECEIPT ISSUANCE AND CANCELLATION

@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace TecNM.Api.Modules.Polizas;
+namespace TecNM.Api.Modules.AccountingPolicies;
 
 /// <summary>
 /// RESTful Controller for Daily Revenue Policies, Accounting Journals, and Financial Ledgers.

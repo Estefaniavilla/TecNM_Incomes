@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace TecNM.Api.Modules.Depositos;
+namespace TecNM.Api.Modules.Deposits;
 
 /// <summary>
 /// Controller for analyzing bank deposits and references.

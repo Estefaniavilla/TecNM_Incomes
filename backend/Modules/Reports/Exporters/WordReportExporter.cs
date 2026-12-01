@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace TecNM.Api.Modules.Reportes.Exporters;
+namespace TecNM.Api.Modules.Reports.Exporters;
 
 /// <summary>
 /// Microsoft Word document exporter generating institutional-grade .doc reports

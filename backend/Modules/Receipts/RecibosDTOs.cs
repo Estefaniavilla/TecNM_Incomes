@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace TecNM.Api.Modules.Recibos;
+namespace TecNM.Api.Modules.Receipts;
 
 /// <summary>
 /// Line item payload representing a payment concept in a receipt creation request.

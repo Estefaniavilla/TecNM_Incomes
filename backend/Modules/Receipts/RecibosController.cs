@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace TecNM.Api.Modules.Recibos;
+namespace TecNM.Api.Modules.Receipts;
 
 /// <summary>
 /// RESTful Controller for Receipt Issuance, Payments, and Cancellation Auditing.

@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TecNM.Api.Core.Entities;
 using TecNM.Api.Data;
 
-namespace TecNM.Api.Modules.Depositos;
+namespace TecNM.Api.Modules.Deposits;
 
 /// <summary>
 /// Service for 5+5 bank reference analysis.

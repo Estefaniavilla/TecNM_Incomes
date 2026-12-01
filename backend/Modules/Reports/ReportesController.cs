@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace TecNM.Api.Modules.Reportes;
+namespace TecNM.Api.Modules.Reports;
 
 /// <summary>
 /// REST API Controller handling institutional document exports (PDF, CSV, Word)

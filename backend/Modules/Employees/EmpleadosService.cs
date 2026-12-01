@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TecNM.Api.Core.Entities;
 using TecNM.Api.Data;
 
-namespace TecNM.Api.Modules.Empleados;
+namespace TecNM.Api.Modules.Employees;
 
 /// <summary>
 /// Domain service for managing institutional employees, cashiers, and administrative users.

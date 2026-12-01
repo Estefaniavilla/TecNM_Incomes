@@ -1,4 +1,4 @@
-namespace TecNM.Api.Modules.Depositos;
+namespace TecNM.Api.Modules.Deposits;
 
 // =========================================================================
 // Deposits Module DTOs — 5+5 Bank Reference Analysis

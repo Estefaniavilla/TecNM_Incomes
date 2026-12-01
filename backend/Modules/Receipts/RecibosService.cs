@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TecNM.Api.Core.Entities;
 using TecNM.Api.Data;
 
-namespace TecNM.Api.Modules.Recibos;
+namespace TecNM.Api.Modules.Receipts;
 
 /// <summary>
 /// Domain service encapsulating receipt creation, consecutive numbering, accounting movements, and cancellation audits.
