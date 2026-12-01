@@ -13,7 +13,7 @@ public sealed class Recibo
     public required string AlumnoCarrera { get; set; }
     public int AlumnoSemestre { get; set; }
     public required string AlumnoTurno { get; set; }
-    public required string MetodoPago { get; set; } // EFECTIVO, DEPOSITO_BANCARIO, TRANSFERENCIA, TARJETA_DEBITO, TARJETA_CREDITO
+    public required string MetodoPago { get; set; } // Payment methods: EFECTIVO, DEPOSITO_BANCARIO, TRANSFERENCIA, TARJETA_DEBITO, TARJETA_CREDITO
     public string? ReferenciaBancaria { get; set; }
     public string? CuentaBancaria { get; set; }
     public DateTimeOffset? FechaBancaria { get; set; }
@@ -21,8 +21,8 @@ public sealed class Recibo
     public decimal DescuentoTotal { get; set; }
     public decimal Total { get; set; }
     public short Status { get; set; } = 1;
-    public required string Estado { get; set; } // REGISTRADO, Vigente, PREVIO, CANCELADO, BLOQUEADO
-    public string TipoRecibo { get; set; } = "DEFINITIVO"; // PREVIO, DEFINITIVO
+    public required string Estado { get; set; } // Receipt statuses: REGISTRADO, Vigente, PREVIO, CANCELADO, BLOQUEADO
+    public string TipoRecibo { get; set; } = "DEFINITIVO"; // Receipt types: PREVIO, DEFINITIVO
     public bool IsLocked { get; set; } = false;
     public long? PolizaId { get; set; }
     public PolizaIngreso? Poliza { get; set; }
