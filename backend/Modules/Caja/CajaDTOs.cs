@@ -1,7 +1,7 @@
 namespace TecNM.Api.Modules.Caja;
 
 // =============================================================================
-// 1. Catálogos Académicos
+// 1. Academic Catalogs
 // =============================================================================
 
 public sealed record CarreraDTO(
@@ -22,7 +22,7 @@ public sealed record PeriodoDTO(
     bool Activo);
 
 // =============================================================================
-// 2. Alumnos y Matrículas
+// 2. Students and Enrollment Numbers
 // =============================================================================
 
 public sealed record AlumnoDTO(
@@ -53,14 +53,14 @@ public sealed record CambiarMatriculaRequest(
     int? IdPeriodo = null);
 
 // =============================================================================
-// 3. Adeudos y Becas -> Desacoplados a TecNM.Api.Modules.Adeudos
+// 3. Debts and Scholarships -> Decoupled to TecNM.Api.Modules.Adeudos
 // =============================================================================
 
 // =============================================================================
-// 4. Cuentas de Usuario (Empleados) -> Desacoplado a TecNM.Api.Modules.Empleados
+// 4. User Accounts (Employees) -> Decoupled to TecNM.Api.Modules.Empleados
 // =============================================================================
 
-// Cuentas contables -> Desacoplado a TecNM.Api.Modules.Cuentas
+// Accounting accounts -> Decoupled to TecNM.Api.Modules.Cuentas
 
 public sealed record ConceptoDTO(
     Guid Id,
@@ -73,7 +73,7 @@ public sealed record ConceptoDTO(
     int? Orden = null);
 
 // =============================================================================
-// 5. Análisis y Desglose de Referencias Bancarias (5+5)
+// 5. Bank Reference Analysis and Breakdown (5+5)
 // =============================================================================
 
 public sealed record DesgloseReferenciaDTO(
@@ -87,7 +87,7 @@ public sealed record DesgloseReferenciaDTO(
     string Mensaje);
 
 // =============================================================================
-// 6. Recibos, Cobros y Cancelación
+// 6. Receipts, Collections, and Cancellation
 // =============================================================================
 
 public sealed record DetalleItemRequest(
@@ -151,7 +151,7 @@ public sealed record CancelarReciboRequest(
     string Motivo);
 
 // =============================================================================
-// 7. Corte Diario, Pólizas y Reportes Especializados
+// 7. Daily Closing, Ledgers, and Specialized Reports
 // =============================================================================
 
 public sealed record CorteCajaResponse(

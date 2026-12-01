@@ -7,47 +7,28 @@ namespace TecNM.Api.Modules.Caja;
 public sealed class CajaController(CajaService cajaService) : ControllerBase
 {
     // =========================================================================
-    // 1. Alumnos and Control Escolar -> Decoupled to AlumnosController
-    // 2. Adeudos and Becas -> Decoupled to AdeudosController
+    // 1. Students and Academic Records -> Decoupled to AlumnosController
+    // 2. Debts and Scholarships -> Decoupled to AdeudosController
     // =========================================================================
 
     // =========================================================================
-    // 3. Empleados y Cajeros -> Desacoplado a TecNM.Api.Modules.Empleados.EmpleadosController
+    // 3. Employees and Cashiers -> Decoupled to TecNM.Api.Modules.Empleados.EmpleadosController
     // =========================================================================
 
     // =========================================================================
-    // 4. Catálogos Académicos (Carreras -> AlumnosController, Periodos y Conceptos)
+    // 4. Academic Catalogs (Degree Programs -> AlumnosController, Periods, and Concepts)
     // =========================================================================
 
-    [HttpGet("periodos")]
-    public async Task<ActionResult<List<PeriodoDTO>>> GetPeriodos(CancellationToken cancellationToken)
-    {
-        var periodos = await cajaService.GetPeriodosAsync(cancellationToken);
-        return Ok(periodos);
-    }
+    // Academic Periods -> Decoupled to TecNM.Api.Modules.Periodos.PeriodosController (/api/caja/periodos)
 
-    [HttpGet("conceptos")]
-    public async Task<ActionResult<List<ConceptoDTO>>> GetConceptos(CancellationToken cancellationToken)
-    {
-        var conceptos = await cajaService.GetConceptosAsync(cancellationToken);
-        return Ok(conceptos);
-    }
+    // Billing Concepts -> Decoupled to TecNM.Api.Modules.ConceptosCobro.ConceptoCobroController (/api/caja/conceptos)
 
     // =========================================================================
-    // 5. Análisis y Desglose de Referencias Bancarias (5+5)
+    // 5. Bank Reference Analysis and Breakdown (5+5) -> Decoupled to TecNM.Api.Modules.Depositos.DepositosController (/api/caja/referencias/desglosar)
     // =========================================================================
 
-    [HttpGet("referencias/desglosar")]
-    public async Task<ActionResult<DesgloseReferenciaDTO>> DesglosarReferencia(
-        [FromQuery] string referencia,
-        CancellationToken cancellationToken)
-    {
-        var desglose = await cajaService.DesglosarReferenciaAsync(referencia, cancellationToken);
-        return Ok(desglose);
-    }
-
     // =========================================================================
-    // 7. Corte Diario, Pólizas y Reportes (Para Modales del Frontend)
+    // 7. Daily Closing, Ledgers, and Reports (For Frontend Modals)
     // =========================================================================
 
     [HttpGet("corte")]
@@ -60,7 +41,7 @@ public sealed class CajaController(CajaService cajaService) : ControllerBase
     }
 
     // =========================================================================
-    // 7. Polizas and Detailed Ledgers -> Decoupled to PolizasController
+    // 7. Ledgers and Detailed Accounting -> Decoupled to PolizasController
     // =========================================================================
 
     [HttpGet("reportes/ingresos")]
@@ -87,7 +68,7 @@ public sealed class CajaController(CajaService cajaService) : ControllerBase
     // Helpers
     // =========================================================================
 
-    private (string usuario, string nombre) GetCajeroSesion()
+    private (string usuario, string nombre) GetCashierSession()
     {
         var usuario = User.FindFirst("name")?.Value
             ?? User.Identity?.Name

@@ -27,8 +27,10 @@ public sealed class ConceptoCobroController(ConceptoCobroService conceptoService
 
     /// <summary>
     /// Retrieves all active concepts in an unpaginated list, optimized for cashier UI pickers and selectors.
+    /// Dual-mapped to /api/caja/conceptos for full backward compatibility with cashier window.
     /// </summary>
     [HttpGet("all")]
+    [HttpGet("/api/caja/conceptos")]
     [ProducesResponseType(typeof(IReadOnlyList<ConceptoCobroResponseDTO>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<ConceptoCobroResponseDTO>>> GetAllActive(
         CancellationToken cancellationToken)

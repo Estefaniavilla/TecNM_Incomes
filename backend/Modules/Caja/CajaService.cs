@@ -9,57 +9,57 @@ public sealed class CajaService(
     TecNMDbContext dbContext)
 {
     // =========================================================================
-    // 1. GESTIÓN Y BÚSQUEDA DE ALUMNOS (INCLUYE HISTORIAL DE MATRÍCULAS)
+    // 1. STUDENT MANAGEMENT AND SEARCH (INCLUDING ENROLLMENT HISTORY)
     // =========================================================================
 
     public async Task<List<AlumnoDTO>> BuscarAlumnosAsync(string? query, CancellationToken cancellationToken)
     {
-        var q = query?.Trim().ToLowerInvariant() ?? string.Empty;
+        var searchTerm = query?.Trim().ToLowerInvariant() ?? string.Empty;
 
         try
         {
-            // 1. Buscar en alumnos activos
-            var alumnos = await dbContext.Alumnos
-                .Where(a => string.IsNullOrEmpty(q)
-                    || a.Matricula.ToLower().Contains(q)
-                    || a.NombreCompleto.ToLower().Contains(q)
-                    || (a.NumeroFicha != null && a.NumeroFicha.ToLower().Contains(q)))
+            // 1. Search in active students
+            var students = await dbContext.Alumnos
+                .Where(a => string.IsNullOrEmpty(searchTerm)
+                    || a.Matricula.ToLower().Contains(searchTerm)
+                    || a.NombreCompleto.ToLower().Contains(searchTerm)
+                    || (a.NumeroFicha != null && a.NumeroFicha.ToLower().Contains(searchTerm)))
                 .Take(20)
                 .Select(a => ToAlumnoDTO(a, null))
                 .ToListAsync(cancellationToken);
 
-            // 2. Si la consulta es específica y no se encontró o se busca ampliar, buscar en historial de matrículas previas
-            if (!string.IsNullOrEmpty(q))
+            // 2. If the query is specific, also search in prior enrollment history
+            if (!string.IsNullOrEmpty(searchTerm))
             {
-                var historicos = await dbContext.AlumnoMatriculasHistorial
+                var historicalRecords = await dbContext.AlumnoMatriculasHistorial
                     .Include(h => h.Alumno)
-                    .Where(h => h.MatriculaPrevia.ToLower().Contains(q))
+                    .Where(h => h.MatriculaPrevia.ToLower().Contains(searchTerm))
                     .Take(10)
                     .ToListAsync(cancellationToken);
 
-                foreach (var hist in historicos)
+                foreach (var record in historicalRecords)
                 {
-                    if (hist.Alumno != null && alumnos.All(a => a.Matricula != hist.Alumno.Matricula))
+                    if (record.Alumno != null && students.All(a => a.Matricula != record.Alumno.Matricula))
                     {
-                        alumnos.Add(ToAlumnoDTO(hist.Alumno, hist.MatriculaPrevia));
+                        students.Add(ToAlumnoDTO(record.Alumno, record.MatriculaPrevia));
                     }
                 }
             }
 
-            if (alumnos.Count != 0 || !string.IsNullOrEmpty(q))
+            if (students.Count != 0 || !string.IsNullOrEmpty(searchTerm))
             {
-                return alumnos;
+                return students;
             }
         }
         catch
         {
-            // Fallback de contingencia con catálogo semilla
+            // Fallback to seed catalog
         }
 
-        return GetAlumnosSemilla()
-            .Where(a => string.IsNullOrEmpty(q)
-                || a.Matricula.ToLower().Contains(q)
-                || a.NombreCompleto.ToLower().Contains(q))
+        return GetSeedStudents()
+            .Where(a => string.IsNullOrEmpty(searchTerm)
+                || a.Matricula.ToLower().Contains(searchTerm)
+                || a.NombreCompleto.ToLower().Contains(searchTerm))
             .Take(20)
             .ToList();
     }
@@ -70,31 +70,31 @@ public sealed class CajaService(
 
         try
         {
-            // Buscar por matrícula actual
-            var alumno = await dbContext.Alumnos
+            // Look up by current enrollment number
+            var student = await dbContext.Alumnos
                 .SingleOrDefaultAsync(a => a.Matricula == normalized, cancellationToken);
 
-            if (alumno is not null)
+            if (student is not null)
             {
-                return ToAlumnoDTO(alumno, null);
+                return ToAlumnoDTO(student, null);
             }
 
-            // Buscar si corresponde a una matrícula previa
-            var hist = await dbContext.AlumnoMatriculasHistorial
+            // Check if it matches a prior enrollment number
+            var historyEntry = await dbContext.AlumnoMatriculasHistorial
                 .Include(h => h.Alumno)
                 .FirstOrDefaultAsync(h => h.MatriculaPrevia == normalized, cancellationToken);
 
-            if (hist?.Alumno is not null)
+            if (historyEntry?.Alumno is not null)
             {
-                return ToAlumnoDTO(hist.Alumno, hist.MatriculaPrevia);
+                return ToAlumnoDTO(historyEntry.Alumno, historyEntry.MatriculaPrevia);
             }
         }
         catch
         {
-            // Contingencia
+            // Fallback
         }
 
-        return GetAlumnosSemilla()
+        return GetSeedStudents()
             .SingleOrDefault(a => a.Matricula.Equals(normalized, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -131,12 +131,12 @@ public sealed class CajaService(
         }
         catch
         {
-            return GetAlumnosSemilla();
+            return GetSeedStudents();
         }
     }
 
     // =========================================================================
-    // 2. HISTORIAL DE MATRÍCULAS (CAMBIOS DE MATRÍCULA Y ANTECEDENTES)
+    // 2. ENROLLMENT HISTORY (ENROLLMENT CHANGES AND PRIOR RECORDS)
     // =========================================================================
 
     public async Task<List<MatriculaHistorialDTO>> GetHistorialMatriculasAsync(
@@ -167,171 +167,100 @@ public sealed class CajaService(
     public async Task<AlumnoDTO> CambiarMatriculaAsync(
         string matriculaActual,
         CambiarMatriculaRequest req,
-        string usuarioResponsable,
+        string responsibleUser,
         CancellationToken cancellationToken)
     {
-        var actual = matriculaActual.Trim();
-        var nueva = req.NuevaMatricula.Trim();
+        var current = matriculaActual.Trim();
+        var newEnrollment = req.NuevaMatricula.Trim();
 
-        if (string.Equals(actual, nueva, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(current, newEnrollment, StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException("La nueva matrícula no puede ser idéntica a la matrícula actual.");
         }
 
-        var alumno = await dbContext.Alumnos
-            .SingleOrDefaultAsync(a => a.Matricula == actual, cancellationToken)
-            ?? throw new KeyNotFoundException($"No se encontró al alumno con matrícula '{actual}'.");
+        var student = await dbContext.Alumnos
+            .SingleOrDefaultAsync(a => a.Matricula == current, cancellationToken)
+            ?? throw new KeyNotFoundException($"No se encontró al alumno con matrícula '{current}'.");
 
-        var existente = await dbContext.Alumnos
-            .AnyAsync(a => a.Matricula == nueva, cancellationToken);
-        if (existente)
+        var alreadyExists = await dbContext.Alumnos
+            .AnyAsync(a => a.Matricula == newEnrollment, cancellationToken);
+        if (alreadyExists)
         {
-            throw new InvalidOperationException($"La matrícula '{nueva}' ya se encuentra registrada en el sistema.");
+            throw new InvalidOperationException($"La matrícula '{newEnrollment}' ya se encuentra registrada en el sistema.");
         }
 
-        // Registrar en historial de matrículas
-        var hist = new AlumnoMatriculaHistorial
+        // Record in enrollment history
+        var historyEntry = new AlumnoMatriculaHistorial
         {
-            MatriculaAlumno = nueva,
-            MatriculaPrevia = actual,
+            MatriculaAlumno = newEnrollment,
+            MatriculaPrevia = current,
             IdPeriodo = req.IdPeriodo,
             FechaRegistro = DateTimeOffset.UtcNow,
-            MotivoCambio = $"{req.MotivoCambio} (Registrado por: {usuarioResponsable})"
+            MotivoCambio = $"{req.MotivoCambio} (Registrado por: {responsibleUser})"
         };
 
-        // Crear nueva instancia de alumno con la nueva matrícula y transferir datos
-        var nuevoAlumno = new Alumno
+        // Create new student instance with the new enrollment number and transfer data
+        var updatedStudent = new Alumno
         {
-            Matricula = nueva,
-            NombreCompleto = alumno.NombreCompleto,
-            Nombres = alumno.Nombres,
-            Apellidos = alumno.Apellidos,
-            Sexo = alumno.Sexo,
-            IdCarrera = alumno.IdCarrera,
-            Carrera = alumno.Carrera,
-            Semestre = alumno.Semestre,
-            Turno = alumno.Turno,
-            NumeroFicha = alumno.NumeroFicha,
-            CuentaA = alumno.CuentaA,
-            Estatus = alumno.Estatus,
-            TieneBeca = alumno.TieneBeca,
-            PorcentajeBeca = alumno.PorcentajeBeca,
-            CreatedAt = alumno.CreatedAt
+            Matricula = newEnrollment,
+            NombreCompleto = student.NombreCompleto,
+            Nombres = student.Nombres,
+            Apellidos = student.Apellidos,
+            Sexo = student.Sexo,
+            IdCarrera = student.IdCarrera,
+            Carrera = student.Carrera,
+            Semestre = student.Semestre,
+            Turno = student.Turno,
+            NumeroFicha = student.NumeroFicha,
+            CuentaA = student.CuentaA,
+            Estatus = student.Estatus,
+            TieneBeca = student.TieneBeca,
+            PorcentajeBeca = student.PorcentajeBeca,
+            CreatedAt = student.CreatedAt
         };
 
-        dbContext.Alumnos.Add(nuevoAlumno);
+        dbContext.Alumnos.Add(updatedStudent);
 
-        // Actualizar referencias en recibos, adeudos y becas
-        var recibos = await dbContext.Recibos
-            .Where(r => r.AlumnoMatricula == actual)
+        // Update references in receipts, debts, and scholarships
+        var receipts = await dbContext.Recibos
+            .Where(r => r.AlumnoMatricula == current)
             .ToListAsync(cancellationToken);
-        foreach (var r in recibos) r.AlumnoMatricula = nueva;
+        foreach (var r in receipts) r.AlumnoMatricula = newEnrollment;
 
-        var adeudos = await dbContext.Adeudos
-            .Where(a => a.Matricula == actual)
+        var debts = await dbContext.Adeudos
+            .Where(a => a.Matricula == current)
             .ToListAsync(cancellationToken);
-        foreach (var a in adeudos) a.Matricula = nueva;
+        foreach (var a in debts) a.Matricula = newEnrollment;
 
-        var becas = await dbContext.BecasDescuentos
-            .Where(b => b.Matricula == actual)
+        var scholarships = await dbContext.BecasDescuentos
+            .Where(b => b.Matricula == current)
             .ToListAsync(cancellationToken);
-        foreach (var b in becas) b.Matricula = nueva;
+        foreach (var b in scholarships) b.Matricula = newEnrollment;
 
-        dbContext.Alumnos.Remove(alumno);
-        dbContext.AlumnoMatriculasHistorial.Add(hist);
+        dbContext.Alumnos.Remove(student);
+        dbContext.AlumnoMatriculasHistorial.Add(historyEntry);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return ToAlumnoDTO(nuevoAlumno, actual);
+        return ToAlumnoDTO(updatedStudent, current);
     }
 
     // =========================================================================
-    // 3. ADEUDOS Y BECAS -> Desacoplado a AdeudosService
+    // 3. DEBTS AND SCHOLARSHIPS -> Decoupled to AdeudosService
     // =========================================================================
 
     // =========================================================================
-    // 4. DISTINCIÓN: CUENTAS DE USUARIO (EMPLEADOS) -> Desacoplado a TecNM.Api.Modules.Empleados.EmpleadosService
+    // 4. DISTINCTION: USER ACCOUNTS (EMPLOYEES) -> Decoupled to TecNM.Api.Modules.Empleados.EmpleadosService
     // =========================================================================
 
-    // Cuentas contables -> Desacoplado a TecNM.Api.Modules.Cuentas.CuentasService
+    // Accounting accounts -> Decoupled to TecNM.Api.Modules.Cuentas.CuentasService
 
     // =========================================================================
-    // 5. ANÁLISIS DE REFERENCIAS BANCARIAS (ESTRUCTURA 5+5 Y DETECCIÓN)
+    // 5. BANK REFERENCE ANALYSIS -> Decoupled to TecNM.Api.Modules.Depositos.DepositosService
     // =========================================================================
 
-    public async Task<DesgloseReferenciaDTO> DesglosarReferenciaAsync(string referencia, CancellationToken cancellationToken)
-    {
-        var refLimpia = (referencia ?? string.Empty).Trim().Replace("-", "").Replace(" ", "");
-
-        if (string.IsNullOrWhiteSpace(refLimpia))
-        {
-            return new DesgloseReferenciaDTO(referencia ?? "", "", "", null, null, [], false, "Referencia vacía.");
-        }
-
-        string codigo5Alumno = refLimpia.Length >= 5 ? refLimpia[..5] : refLimpia;
-        string codigo5Concepto = refLimpia.Length >= 10 ? refLimpia[^5..] : (refLimpia.Length > 5 ? refLimpia[5..] : "");
-
-        AlumnoDTO? alumnoDetectado = null;
-        ConceptoDTO? conceptoDetectado = null;
-
-        try
-        {
-            // 1. Intentar localizar al alumno por los primeros 5 dígitos (cuenta_a o prefijo de matrícula)
-            if (int.TryParse(codigo5Alumno, out var cuentaInt))
-            {
-                var al = await dbContext.Alumnos.FirstOrDefaultAsync(a => a.CuentaA == cuentaInt, cancellationToken);
-                if (al != null) alumnoDetectado = ToAlumnoDTO(al, null);
-            }
-
-            if (alumnoDetectado == null)
-            {
-                var al = await dbContext.Alumnos.FirstOrDefaultAsync(a => a.Matricula.StartsWith(codigo5Alumno), cancellationToken);
-                if (al != null) alumnoDetectado = ToAlumnoDTO(al, null);
-            }
-
-            // 2. Intentar localizar el concepto por los últimos 5 dígitos
-            if (!string.IsNullOrEmpty(codigo5Concepto))
-            {
-                var conc = await dbContext.ConceptosCobro.FirstOrDefaultAsync(
-                    c => c.Clave.EndsWith(codigo5Concepto) || c.Clave.Contains(codigo5Concepto), cancellationToken);
-                if (conc != null)
-                {
-                    conceptoDetectado = new ConceptoDTO(conc.Id, conc.Clave, conc.Descripcion, conc.CuotaBase, conc.AplicaBeca, conc.Categoria, conc.CuentaReferencia, conc.Orden);
-                }
-            }
-
-            // 3. Buscar si la referencia bancaria ya fue utilizada previamente en algún recibo
-            var refTrimmed = (referencia ?? string.Empty).Trim();
-            var recibosPrevios = await dbContext.Recibos
-                .Include(r => r.Detalles)
-                .Where(r => r.ReferenciaBancaria == refTrimmed || r.ReferenciaBancaria == refLimpia)
-                .OrderByDescending(r => r.FechaOperacion)
-                .Select(r => ToReciboResponse(r))
-                .ToListAsync(cancellationToken);
-
-            bool duplicada = recibosPrevios.Count > 0;
-            string mensaje = duplicada
-                ? $"Atención: Esta referencia bancaria ya tiene {recibosPrevios.Count} recibo(s) registrado(s) previamente."
-                : (alumnoDetectado != null ? $"Referencia 5+5 identificada exitosamente para {alumnoDetectado.NombreCompleto}." : "Estructura 5+5 analizada. Verifique los datos del comprobante.");
-
-            return new DesgloseReferenciaDTO(
-                refTrimmed,
-                codigo5Alumno,
-                codigo5Concepto,
-                alumnoDetectado,
-                conceptoDetectado,
-                recibosPrevios,
-                duplicada,
-                mensaje);
-        }
-        catch
-        {
-            return new DesgloseReferenciaDTO(referencia ?? string.Empty, codigo5Alumno, codigo5Concepto, null, null, [], false, "Error al consultar la base de datos.");
-        }
-    }
-
     // =========================================================================
-    // 6. CATÁLOGOS ACADÉMICOS Y CONCEPTOS
+    // 6. ACADEMIC CATALOGS AND BILLING CONCEPTS
     // =========================================================================
 
     public async Task<List<CarreraDTO>> GetCarrerasAsync(CancellationToken cancellationToken)
@@ -360,46 +289,12 @@ public sealed class CajaService(
         }
     }
 
-    public async Task<List<PeriodoDTO>> GetPeriodosAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await dbContext.PeriodosAcademicos
-                .OrderByDescending(p => p.Anio)
-                .ThenByDescending(p => p.IdPeriodo)
-                .Select(p => new PeriodoDTO(p.IdPeriodo, p.Codigo, p.Descripcion, p.Anio, p.Ciclo, p.FechaInicio, p.FechaFin, p.Activo))
-                .ToListAsync(cancellationToken);
-        }
-        catch
-        {
-            return
-            [
-                new(7, "2026-1", "SEMESTRE ENERO-JUNIO 2026", 2026, "PRIMAVERA", new DateOnly(2026, 1, 12), new DateOnly(2026, 6, 30), true),
-                new(6, "2025-2", "SEMESTRE AGOSTO-DICIEMBRE 2025", 2025, "OTONO", new DateOnly(2025, 8, 11), new DateOnly(2025, 12, 19), false),
-            ];
-        }
-    }
+    // Academic Periods -> Decoupled to TecNM.Api.Modules.Periodos.PeriodosService
 
-    public async Task<List<ConceptoDTO>> GetConceptosAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await dbContext.ConceptosCobro
-                .Where(c => c.IsActive)
-                .OrderBy(c => c.Orden.HasValue ? c.Orden.Value : 999)
-                .ThenBy(c => c.Clave)
-                .Select(c => new ConceptoDTO(c.Id, c.Clave, c.Descripcion, c.CuotaBase, c.AplicaBeca, c.Categoria, c.CuentaReferencia, c.Orden))
-                .ToListAsync(cancellationToken);
-        }
-        catch
-        {
-            return GetConceptosSemilla().Select(c => new ConceptoDTO(
-                c.Id, c.Clave, c.Descripcion, c.CuotaBase, c.AplicaBeca, c.Categoria, c.CuentaReferencia, c.Orden)).ToList();
-        }
-    }
+    // Billing Concepts -> Decoupled to TecNM.Api.Modules.ConceptosCobro.ConceptoCobroService
 
     // =========================================================================
-    // 7. EMISIÓN Y CANCELACIÓN DE RECIBOS DE COBRO
+    // 7. RECEIPT ISSUANCE AND CANCELLATION
     // =========================================================================
 
     public async Task<ReciboResponse> CrearReciboAsync(
@@ -414,22 +309,22 @@ public sealed class CajaService(
             throw new ArgumentException("El recibo debe contener al menos una partida de cobro.");
         }
 
-        // Determinar fecha de operación (Automática por defecto, o manual justificada)
-        var fechaOperacion = request.FechaOperacion ?? DateTimeOffset.UtcNow;
+        // Determine operation date (automatic by default, or manually justified)
+        var operationDate = request.FechaOperacion ?? DateTimeOffset.UtcNow;
 
         var subtotal = request.Detalles.Sum(d => d.Cantidad * d.CuotaUnitario);
-        var descuentoTotal = request.Detalles.Sum(d => d.DescuentoBeca);
+        var discountTotal = request.Detalles.Sum(d => d.DescuentoBeca);
         var total = request.Detalles.Sum(d => d.ImporteTotal);
 
-        var numeroRecibo = await GenerarSiguienteNumeroReciboAsync(cancellationToken);
-        var folioAdministrativo = $"FOL-{fechaOperacion:yyyy-MM}-{numeroRecibo}";
+        var receiptNumber = await GenerateNextReceiptNumberAsync(cancellationToken);
+        var administrativeFolio = $"FOL-{operationDate:yyyy-MM}-{receiptNumber}";
 
-        var recibo = new Recibo
+        var receipt = new Recibo
         {
-            NumeroRecibo = numeroRecibo,
-            FolioAdministrativo = folioAdministrativo,
-            FechaOperacion = fechaOperacion,
-            FechaEfectivaPago = fechaOperacion,
+            NumeroRecibo = receiptNumber,
+            FolioAdministrativo = administrativeFolio,
+            FechaOperacion = operationDate,
+            FechaEfectivaPago = operationDate,
             AlumnoMatricula = request.Matricula.Trim(),
             AlumnoNombre = request.NombreCompleto.Trim(),
             AlumnoCarrera = request.Carrera.Trim(),
@@ -440,7 +335,7 @@ public sealed class CajaService(
             CuentaBancaria = request.CuentaBancaria?.Trim(),
             FechaBancaria = request.FechaBancaria,
             Subtotal = subtotal,
-            DescuentoTotal = descuentoTotal,
+            DescuentoTotal = discountTotal,
             Total = total,
             Status = 1,
             Estado = esPrevio ? "PREVIO" : "REGISTRADO",
@@ -452,7 +347,7 @@ public sealed class CajaService(
 
         foreach (var item in request.Detalles)
         {
-            recibo.Detalles.Add(new DetalleRecibo
+            receipt.Detalles.Add(new DetalleRecibo
             {
                 ConceptoId = item.ConceptoId,
                 Descripcion = item.Descripcion.Trim(),
@@ -460,42 +355,42 @@ public sealed class CajaService(
                 CuotaUnitario = item.CuotaUnitario,
                 DescuentoBeca = item.DescuentoBeca,
                 ImporteTotal = item.ImporteTotal,
-                PeriodoAno = item.PeriodoAno ?? $"{fechaOperacion.Year}-1"
+                PeriodoAno = item.PeriodoAno ?? $"{operationDate.Year}-1"
             });
         }
 
-        // Generar movimiento contable
-        recibo.Movimientos.Add(new MovimientoPago
+        // Generate accounting movement
+        receipt.Movimientos.Add(new MovimientoPago
         {
-            FormaPago = recibo.MetodoPago,
-            ReferenciaBancaria = recibo.ReferenciaBancaria ?? "0",
-            Monto = recibo.Total,
-            FechaMovimiento = fechaOperacion,
+            FormaPago = receipt.MetodoPago,
+            ReferenciaBancaria = receipt.ReferenciaBancaria ?? "0",
+            Monto = receipt.Total,
+            FechaMovimiento = operationDate,
             CajeroUsuario = cajeroUsuario
         });
 
-        dbContext.Recibos.Add(recibo);
+        dbContext.Recibos.Add(receipt);
 
-        // Si es cobro definitivo, verificar y amortizar adeudos coincidentes del estudiante
+        // If definitive payment, verify and amortize matching student debts
         if (!esPrevio)
         {
-            foreach (var detalle in request.Detalles)
+            foreach (var lineItem in request.Detalles)
             {
-                var adeudo = await dbContext.Adeudos
-                    .FirstOrDefaultAsync(a => a.Matricula == recibo.AlumnoMatricula
-                        && a.ConceptoCobro.ToLower().Contains(detalle.Descripcion.ToLower())
+                var debt = await dbContext.Adeudos
+                    .FirstOrDefaultAsync(a => a.Matricula == receipt.AlumnoMatricula
+                        && a.ConceptoCobro.ToLower().Contains(lineItem.Descripcion.ToLower())
                         && a.Estado != "LIQUIDADO", cancellationToken);
 
-                if (adeudo != null)
+                if (debt != null)
                 {
-                    adeudo.SaldoPendiente = Math.Max(0, adeudo.SaldoPendiente - detalle.ImporteTotal);
-                    if (adeudo.SaldoPendiente <= 0)
+                    debt.SaldoPendiente = Math.Max(0, debt.SaldoPendiente - lineItem.ImporteTotal);
+                    if (debt.SaldoPendiente <= 0)
                     {
-                        adeudo.Estado = "LIQUIDADO";
+                        debt.Estado = "LIQUIDADO";
                     }
                     else
                     {
-                        adeudo.Estado = "PARCIAL";
+                        debt.Estado = "PARCIAL";
                     }
                 }
             }
@@ -503,7 +398,7 @@ public sealed class CajaService(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return ToReciboResponse(recibo);
+        return ToReciboResponse(receipt);
     }
 
     public async Task<ReciboResponse> CancelarReciboAsync(
@@ -512,39 +407,39 @@ public sealed class CajaService(
         string cajeroUsuario,
         CancellationToken cancellationToken)
     {
-        var motivoLimpio = motivo?.Trim() ?? string.Empty;
-        if (motivoLimpio.Length < 5)
+        var cleanReason = motivo?.Trim() ?? string.Empty;
+        if (cleanReason.Length < 5)
         {
             throw new ArgumentException("El motivo de cancelación debe contener al menos 5 caracteres formales.");
         }
 
-        var recibo = await dbContext.Recibos
+        var receipt = await dbContext.Recibos
             .Include(r => r.Detalles)
             .SingleOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException("No se encontró el recibo especificado.");
 
-        if (recibo.Estado == "CANCELADO")
+        if (receipt.Estado == "CANCELADO")
         {
             throw new InvalidOperationException("El recibo ya se encuentra cancelado.");
         }
 
-        recibo.Estado = "CANCELADO";
-        recibo.Status = 0;
-        recibo.MotivoCancelacion = $"{motivoLimpio} (Cancelado por: {cajeroUsuario})";
-        recibo.FechaCancelacion = DateTimeOffset.UtcNow;
+        receipt.Estado = "CANCELADO";
+        receipt.Status = 0;
+        receipt.MotivoCancelacion = $"{cleanReason} (Cancelado por: {cajeroUsuario})";
+        receipt.FechaCancelacion = DateTimeOffset.UtcNow;
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return ToReciboResponse(recibo);
+        return ToReciboResponse(receipt);
     }
 
     public async Task<ReciboResponse?> GetReciboByNumeroAsync(long numero, CancellationToken cancellationToken)
     {
-        var recibo = await dbContext.Recibos
+        var receipt = await dbContext.Recibos
             .Include(r => r.Detalles)
             .SingleOrDefaultAsync(r => r.NumeroRecibo == numero, cancellationToken);
 
-        return recibo is not null ? ToReciboResponse(recibo) : null;
+        return receipt is not null ? ToReciboResponse(receipt) : null;
     }
 
     public async Task<List<ReciboResponse>> GetRecibosRecientesAsync(int limite, CancellationToken cancellationToken)
@@ -565,7 +460,7 @@ public sealed class CajaService(
     }
 
     // =========================================================================
-    // 8. CORTE DIARIO, PÓLIZAS Y REPORTES PARA MODALES
+    // 8. DAILY CLOSING, LEDGERS, AND REPORTS FOR MODALS
     // =========================================================================
 
     public async Task<CorteCajaResponse> GetCorteDiarioAsync(
@@ -573,42 +468,42 @@ public sealed class CajaService(
         string? cajeroUsuario,
         CancellationToken cancellationToken)
     {
-        var fechaFiltro = fecha ?? DateOnly.FromDateTime(DateTime.UtcNow);
-        var inicio = new DateTimeOffset(fechaFiltro.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var fin = new DateTimeOffset(fechaFiltro.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+        var filterDate = fecha ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var startOfDay = new DateTimeOffset(filterDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var endOfDay = new DateTimeOffset(filterDate.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
 
         try
         {
             var query = dbContext.Recibos
                 .Include(r => r.Movimientos)
-                .Where(r => r.FechaOperacion >= inicio && r.FechaOperacion <= fin);
+                .Where(r => r.FechaOperacion >= startOfDay && r.FechaOperacion <= endOfDay);
 
             if (!string.IsNullOrWhiteSpace(cajeroUsuario))
             {
                 query = query.Where(r => r.CajeroUsuario == cajeroUsuario);
             }
 
-            var recibos = await query.ToListAsync(cancellationToken);
+            var receipts = await query.ToListAsync(cancellationToken);
 
-            var totalEfectivo = recibos
+            var totalCash = receipts
                 .Where(r => r.Estado != "CANCELADO" && r.MetodoPago == "EFECTIVO")
                 .Sum(r => r.Total);
 
-            var totalBanco = recibos
+            var totalBank = receipts
                 .Where(r => r.Estado != "CANCELADO" && r.MetodoPago != "EFECTIVO")
                 .Sum(r => r.Total);
 
             return new CorteCajaResponse(
-                fechaFiltro,
-                totalEfectivo,
-                totalBanco,
-                totalEfectivo + totalBanco,
-                recibos.Count,
-                recibos.Count(r => r.Estado == "CANCELADO"));
+                filterDate,
+                totalCash,
+                totalBank,
+                totalCash + totalBank,
+                receipts.Count,
+                receipts.Count(r => r.Estado == "CANCELADO"));
         }
         catch
         {
-            return new CorteCajaResponse(fechaFiltro, 0, 0, 0, 0, 0);
+            return new CorteCajaResponse(filterDate, 0, 0, 0, 0, 0);
         }
     }
 
@@ -616,17 +511,17 @@ public sealed class CajaService(
     {
         try
         {
-            var lista = await dbContext.Recibos
+            var allReceipts = await dbContext.Recibos
                 .Include(r => r.Detalles)
                 .OrderByDescending(r => r.FechaOperacion)
                 .ToListAsync(cancellationToken);
 
-            var resultado = new List<ReporteReciboDetalladoDTO>();
-            foreach (var r in lista)
+            var rows = new List<ReporteReciboDetalladoDTO>();
+            foreach (var r in allReceipts)
             {
                 foreach (var d in r.Detalles)
                 {
-                    resultado.Add(new ReporteReciboDetalladoDTO(
+                    rows.Add(new ReporteReciboDetalladoDTO(
                         r.Id,
                         r.NumeroRecibo,
                         r.FolioAdministrativo,
@@ -650,7 +545,7 @@ public sealed class CajaService(
                 }
             }
 
-            return resultado;
+            return rows;
         }
         catch
         {
@@ -660,24 +555,24 @@ public sealed class CajaService(
 
     public async Task<PolizaIngresoResumenDTO> GetPolizaResumenAsync(string? fechaStr, CancellationToken cancellationToken)
     {
-        DateOnly fecha = DateOnly.FromDateTime(DateTime.UtcNow);
+        DateOnly date = DateOnly.FromDateTime(DateTime.UtcNow);
         if (!string.IsNullOrWhiteSpace(fechaStr) && DateOnly.TryParse(fechaStr, out var parsed))
         {
-            fecha = parsed;
+            date = parsed;
         }
 
-        var inicio = new DateTimeOffset(fecha.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var fin = new DateTimeOffset(fecha.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+        var startOfDay = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var endOfDay = new DateTimeOffset(date.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
 
         try
         {
-            var detalles = await dbContext.DetallesRecibo
+            var lineItems = await dbContext.DetallesRecibo
                 .Include(d => d.Recibo)
                 .Include(d => d.Concepto)
-                .Where(d => d.Recibo != null && d.Recibo.FechaOperacion >= inicio && d.Recibo.FechaOperacion <= fin && d.Recibo.Estado != "CANCELADO")
+                .Where(d => d.Recibo != null && d.Recibo.FechaOperacion >= startOfDay && d.Recibo.FechaOperacion <= endOfDay && d.Recibo.Estado != "CANCELADO")
                 .ToListAsync(cancellationToken);
 
-            var agrupado = detalles
+            var grouped = lineItems
                 .GroupBy(d => new
                 {
                     Cuenta = d.Concepto != null ? d.Concepto.Clave : "5200-001-002",
@@ -691,47 +586,47 @@ public sealed class CajaService(
                 .OrderBy(f => f.Cuenta)
                 .ToList();
 
-            var total = agrupado.Sum(f => f.Total);
-            return new PolizaIngresoResumenDTO(fecha.ToString("yyyy-MM-dd"), total, agrupado);
+            var grandTotal = grouped.Sum(f => f.Total);
+            return new PolizaIngresoResumenDTO(date.ToString("yyyy-MM-dd"), grandTotal, grouped);
         }
         catch
         {
-            return new PolizaIngresoResumenDTO(fecha.ToString("yyyy-MM-dd"), 0, []);
+            return new PolizaIngresoResumenDTO(date.ToString("yyyy-MM-dd"), 0, []);
         }
     }
 
     public async Task<ReporteIngresoResumenDTO> GetReporteIngresosAsync(string? fechaStr, CancellationToken cancellationToken)
     {
-        DateOnly fecha = DateOnly.FromDateTime(DateTime.UtcNow);
+        DateOnly date = DateOnly.FromDateTime(DateTime.UtcNow);
         if (!string.IsNullOrWhiteSpace(fechaStr) && DateOnly.TryParse(fechaStr, out var parsed))
         {
-            fecha = parsed;
+            date = parsed;
         }
 
-        var inicio = new DateTimeOffset(fecha.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var fin = new DateTimeOffset(fecha.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+        var startOfDay = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var endOfDay = new DateTimeOffset(date.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
 
         try
         {
-            var recibos = await dbContext.Recibos
+            var receipts = await dbContext.Recibos
                 .Include(r => r.Detalles)
-                .Where(r => r.FechaOperacion >= inicio && r.FechaOperacion <= fin)
+                .Where(r => r.FechaOperacion >= startOfDay && r.FechaOperacion <= endOfDay)
                 .OrderBy(r => r.NumeroRecibo)
                 .ToListAsync(cancellationToken);
 
-            var filas = recibos.Select(r => new ReporteIngresoFilaDTO(
+            var rows = receipts.Select(r => new ReporteIngresoFilaDTO(
                 r.FolioAdministrativo,
                 r.Detalles.FirstOrDefault()?.Descripcion ?? "Pago de Servicios",
                 r.AlumnoNombre,
                 r.Total,
                 r.Estado)).ToList();
 
-            var total = filas.Where(f => f.Estatus != "CANCELADO").Sum(f => f.Total);
-            return new ReporteIngresoResumenDTO(fecha.ToString("yyyy-MM-dd"), total, filas);
+            var grandTotal = rows.Where(f => f.Estatus != "CANCELADO").Sum(f => f.Total);
+            return new ReporteIngresoResumenDTO(date.ToString("yyyy-MM-dd"), grandTotal, rows);
         }
         catch
         {
-            return new ReporteIngresoResumenDTO(fecha.ToString("yyyy-MM-dd"), 0, []);
+            return new ReporteIngresoResumenDTO(date.ToString("yyyy-MM-dd"), 0, []);
         }
     }
 
@@ -741,29 +636,29 @@ public sealed class CajaService(
         string? concepto,
         CancellationToken cancellationToken)
     {
-        var conceptoFiltro = concepto?.Trim().ToLower() ?? "verano";
+        var conceptFilter = concepto?.Trim().ToLower() ?? "verano";
 
         try
         {
             var query = dbContext.DetallesRecibo
                 .Include(d => d.Recibo)
-                .Where(d => d.Recibo != null && (d.Descripcion.ToLower().Contains("verano") || d.Descripcion.ToLower().Contains(conceptoFiltro)));
+                .Where(d => d.Recibo != null && (d.Descripcion.ToLower().Contains("verano") || d.Descripcion.ToLower().Contains(conceptFilter)));
 
-            if (DateTimeOffset.TryParse(inicioStr, out var dInicio))
+            if (DateTimeOffset.TryParse(inicioStr, out var startDate))
             {
-                query = query.Where(d => d.Recibo!.FechaOperacion >= dInicio);
+                query = query.Where(d => d.Recibo!.FechaOperacion >= startDate);
             }
 
-            if (DateTimeOffset.TryParse(finStr, out var dFin))
+            if (DateTimeOffset.TryParse(finStr, out var endDate))
             {
-                query = query.Where(d => d.Recibo!.FechaOperacion <= dFin);
+                query = query.Where(d => d.Recibo!.FechaOperacion <= endDate);
             }
 
-            var items = await query
+            var lineItems = await query
                 .OrderBy(d => d.Recibo!.NumeroRecibo)
                 .ToListAsync(cancellationToken);
 
-            var registros = items.Select(d => new ReporteVeranoItemDTO(
+            var records = lineItems.Select(d => new ReporteVeranoItemDTO(
                 d.Recibo!.FolioAdministrativo,
                 d.Recibo!.AlumnoMatricula,
                 d.Recibo!.AlumnoNombre,
@@ -771,17 +666,17 @@ public sealed class CajaService(
                 d.ImporteTotal,
                 d.Recibo!.FechaOperacion.ToString("yyyy-MM-dd"))).ToList();
 
-            var cuota = items.FirstOrDefault()?.CuotaUnitario ?? 1200.00m;
-            var totalRecaudado = registros.Sum(r => r.Cuota);
+            var unitFee = lineItems.FirstOrDefault()?.CuotaUnitario ?? 1200.00m;
+            var totalCollected = records.Sum(r => r.Cuota);
 
             return new ReporteVeranoResumenDTO(
                 inicioStr ?? "",
                 finStr ?? "",
                 concepto ?? "Curso de Verano",
-                cuota,
-                registros.Count,
-                totalRecaudado,
-                registros);
+                unitFee,
+                records.Count,
+                totalCollected,
+                records);
         }
         catch
         {
@@ -790,15 +685,15 @@ public sealed class CajaService(
     }
 
     // =========================================================================
-    // HELPERS INTERNOS
+    // INTERNAL HELPERS
     // =========================================================================
 
-    private async Task<long> GenerarSiguienteNumeroReciboAsync(CancellationToken cancellationToken)
+    private async Task<long> GenerateNextReceiptNumberAsync(CancellationToken cancellationToken)
     {
         try
         {
-            var maxActual = await dbContext.Recibos.MaxAsync(r => (long?)r.NumeroRecibo, cancellationToken);
-            return (maxActual ?? 128450) + 1;
+            var currentMax = await dbContext.Recibos.MaxAsync(r => (long?)r.NumeroRecibo, cancellationToken);
+            return (currentMax ?? 128450) + 1;
         }
         catch
         {
@@ -858,7 +753,7 @@ public sealed class CajaService(
                 d.PeriodoAno)).ToList());
     }
 
-    private static List<ConceptoCobro> GetConceptosSemilla()
+    private static List<ConceptoCobro> GetSeedConcepts()
     {
         return
         [
@@ -869,7 +764,7 @@ public sealed class CajaService(
         ];
     }
 
-    private static List<AlumnoDTO> GetAlumnosSemilla()
+    private static List<AlumnoDTO> GetSeedStudents()
     {
         return
         [
