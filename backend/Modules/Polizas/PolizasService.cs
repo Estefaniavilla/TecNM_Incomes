@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TecNM.Api.Core.Entities;
 using TecNM.Api.Data;
 
 namespace TecNM.Api.Modules.Polizas;
@@ -16,59 +17,43 @@ public sealed class PolizasService(
     /// Excludes cancelled receipts to ensure accurate financial closing.
     /// </summary>
     public async Task<PolizaIngresoResumenDTO> GetPolizaDiariaResumenAsync(
-        string? fechaStr,
+        string? dateStr,
         CancellationToken cancellationToken = default)
     {
-        var fecha = DateOnly.FromDateTime(DateTime.UtcNow);
-        if (!string.IsNullOrWhiteSpace(fechaStr) && DateOnly.TryParse(fechaStr, out var parsed))
+        var targetDate = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (!string.IsNullOrWhiteSpace(dateStr) && DateOnly.TryParse(dateStr, out var parsedDate))
         {
-            fecha = parsed;
+            targetDate = parsedDate;
         }
 
-        var inicio = new DateTimeOffset(fecha.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var fin = new DateTimeOffset(fecha.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+        var startOffset = new DateTimeOffset(targetDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var endOffset = new DateTimeOffset(targetDate.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
 
         try
         {
-            var detalles = await dbContext.DetallesRecibo
+            var lineItems = await dbContext.DetallesRecibo
                 .AsNoTracking()
                 .Include(d => d.Recibo)
                 .Include(d => d.Concepto)
                 .Where(d => d.Recibo != null
-                    && d.Recibo.FechaOperacion >= inicio
-                    && d.Recibo.FechaOperacion <= fin
+                    && d.Recibo.FechaOperacion >= startOffset
+                    && d.Recibo.FechaOperacion <= endOffset
                     && d.Recibo.Estado != "CANCELADO")
                 .ToListAsync(cancellationToken);
 
-            var agrupado = detalles
-                .GroupBy(d => new
-                {
-                    Cuenta = d.Concepto != null && !string.IsNullOrWhiteSpace(d.Concepto.Clave)
-                        ? d.Concepto.Clave
-                        : "5200-001-002",
-                    Concepto = d.Descripcion
-                })
-                .Select(g => new PolizaIngresoFilaDTO(
-                    Cuenta: g.Key.Cuenta,
-                    Concepto: g.Key.Concepto,
-                    Cantidad: g.Sum(x => x.Cantidad),
-                    Total: g.Sum(x => x.ImporteTotal)))
-                .OrderBy(f => f.Cuenta)
-                .ThenBy(f => f.Concepto)
-                .ToList();
-
-            var totalGeneral = agrupado.Sum(f => f.Total);
-            var totalRecibos = detalles.Select(d => d.ReciboId).Distinct().Count();
+            var groupedRows = GroupByAccountAndConcept(lineItems);
+            var grandTotal = groupedRows.Sum(f => f.Total);
+            var totalReceipts = lineItems.Select(d => d.ReciboId).Distinct().Count();
 
             return new PolizaIngresoResumenDTO(
-                Fecha: fecha.ToString("yyyy-MM-dd"),
-                TotalGeneral: totalGeneral,
-                Filas: agrupado,
-                TotalRecibos: totalRecibos);
+                Fecha: targetDate.ToString("yyyy-MM-dd"),
+                TotalGeneral: grandTotal,
+                Filas: groupedRows,
+                TotalRecibos: totalReceipts);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Error generating daily revenue policy for date '{Date}'", fecha);
+            logger.LogError(ex, "Error generating daily revenue policy for date '{Date}'", targetDate);
             throw;
         }
     }
@@ -79,25 +64,25 @@ public sealed class PolizasService(
     /// Powers ModalPolizaIngresoPeriodo.vue.
     /// </summary>
     public async Task<PolizaPeriodoResumenDTO> GetPolizaPeriodoResumenAsync(
-        string? fechaInicioStr,
-        string? fechaFinStr,
-        string? cuentaFiltro,
+        string? startDateStr,
+        string? endDateStr,
+        string? accountFilter,
         CancellationToken cancellationToken = default)
     {
-        var fechaInicio = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-7));
-        if (!string.IsNullOrWhiteSpace(fechaInicioStr) && DateOnly.TryParse(fechaInicioStr, out var pIni))
+        var startDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-7));
+        if (!string.IsNullOrWhiteSpace(startDateStr) && DateOnly.TryParse(startDateStr, out var parsedStart))
         {
-            fechaInicio = pIni;
+            startDate = parsedStart;
         }
 
-        var fechaFin = DateOnly.FromDateTime(DateTime.UtcNow);
-        if (!string.IsNullOrWhiteSpace(fechaFinStr) && DateOnly.TryParse(fechaFinStr, out var pFin))
+        var endDate = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (!string.IsNullOrWhiteSpace(endDateStr) && DateOnly.TryParse(endDateStr, out var parsedEnd))
         {
-            fechaFin = pFin;
+            endDate = parsedEnd;
         }
 
-        var inicio = new DateTimeOffset(fechaInicio.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var fin = new DateTimeOffset(fechaFin.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+        var startOffset = new DateTimeOffset(startDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var endOffset = new DateTimeOffset(endDate.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
 
         try
         {
@@ -106,38 +91,23 @@ public sealed class PolizasService(
                 .Include(d => d.Recibo)
                 .Include(d => d.Concepto)
                 .Where(d => d.Recibo != null
-                    && d.Recibo.FechaOperacion >= inicio
-                    && d.Recibo.FechaOperacion <= fin
+                    && d.Recibo.FechaOperacion >= startOffset
+                    && d.Recibo.FechaOperacion <= endOffset
                     && d.Recibo.Estado != "CANCELADO");
 
-            if (!string.IsNullOrWhiteSpace(cuentaFiltro))
+            if (!string.IsNullOrWhiteSpace(accountFilter))
             {
-                var c = cuentaFiltro.Trim();
-                query = query.Where(d => d.Concepto != null && d.Concepto.Clave == c);
+                var normalizedAccount = accountFilter.Trim();
+                query = query.Where(d => d.Concepto != null && d.Concepto.Clave == normalizedAccount);
             }
 
-            var detalles = await query.ToListAsync(cancellationToken);
+            var lineItems = await query.ToListAsync(cancellationToken);
 
-            // Grouping by account
-            var agrupado = detalles
-                .GroupBy(d => new
-                {
-                    Cuenta = d.Concepto != null && !string.IsNullOrWhiteSpace(d.Concepto.Clave)
-                        ? d.Concepto.Clave
-                        : "5200-001-002",
-                    Concepto = d.Descripcion
-                })
-                .Select(g => new PolizaIngresoFilaDTO(
-                    Cuenta: g.Key.Cuenta,
-                    Concepto: g.Key.Concepto,
-                    Cantidad: g.Sum(x => x.Cantidad),
-                    Total: g.Sum(x => x.ImporteTotal)))
-                .OrderBy(f => f.Cuenta)
-                .ThenBy(f => f.Concepto)
-                .ToList();
+            // Group line items by accounting account code and concept
+            var groupedRows = GroupByAccountAndConcept(lineItems);
 
-            // Transaction detail list
-            var transacciones = detalles
+            // Build chronological transaction detail list
+            var transactions = lineItems
                 .OrderBy(d => d.Recibo!.FechaOperacion)
                 .Select(d => new PolizaPeriodoFilaDTO(
                     Fecha: DateOnly.FromDateTime(d.Recibo!.FechaOperacion.LocalDateTime),
@@ -149,20 +119,20 @@ public sealed class PolizasService(
                     Cajero: d.Recibo!.CajeroUsuario))
                 .ToList();
 
-            var totalGeneral = agrupado.Sum(f => f.Total);
-            var totalRecibos = detalles.Select(d => d.ReciboId).Distinct().Count();
+            var grandTotal = groupedRows.Sum(f => f.Total);
+            var totalReceipts = lineItems.Select(d => d.ReciboId).Distinct().Count();
 
             return new PolizaPeriodoResumenDTO(
-                FechaInicio: fechaInicio.ToString("yyyy-MM-dd"),
-                FechaFin: fechaFin.ToString("yyyy-MM-dd"),
-                TotalGeneral: totalGeneral,
-                TotalRecibos: totalRecibos,
-                AgrupadoPorCuenta: agrupado,
-                DetalleTransacciones: transacciones);
+                FechaInicio: startDate.ToString("yyyy-MM-dd"),
+                FechaFin: endDate.ToString("yyyy-MM-dd"),
+                TotalGeneral: grandTotal,
+                TotalRecibos: totalReceipts,
+                AgrupadoPorCuenta: groupedRows,
+                DetalleTransacciones: transactions);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Error generating period revenue policy between '{Start}' and '{End}'", fechaInicio, fechaFin);
+            logger.LogError(ex, "Error generating period revenue policy between '{Start}' and '{End}'", startDate, endDate);
             throw;
         }
     }
@@ -173,10 +143,10 @@ public sealed class PolizasService(
     /// Matches the endpoint consumed by ModalPolizaIngresos.vue (/caja/reportes/detallado).
     /// </summary>
     public async Task<List<ReporteReciboDetalladoDTO>> GetMovimientosPolizaDetalladoAsync(
-        string? inicioStr = null,
-        string? finStr = null,
-        string? metodoPago = null,
-        string? q = null,
+        string? startDateStr = null,
+        string? endDateStr = null,
+        string? paymentMethod = null,
+        string? searchQuery = null,
         CancellationToken cancellationToken = default)
     {
         try
@@ -187,77 +157,77 @@ public sealed class PolizasService(
                 .ThenInclude(d => d.Concepto)
                 .AsQueryable();
 
-            if (!string.IsNullOrWhiteSpace(inicioStr) && DateOnly.TryParse(inicioStr, out var pIni))
+            if (!string.IsNullOrWhiteSpace(startDateStr) && DateOnly.TryParse(startDateStr, out var parsedStart))
             {
-                var iniOffset = new DateTimeOffset(pIni.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-                query = query.Where(r => r.FechaOperacion >= iniOffset);
+                var startOffset = new DateTimeOffset(parsedStart.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+                query = query.Where(r => r.FechaOperacion >= startOffset);
             }
 
-            if (!string.IsNullOrWhiteSpace(finStr) && DateOnly.TryParse(finStr, out var pFin))
+            if (!string.IsNullOrWhiteSpace(endDateStr) && DateOnly.TryParse(endDateStr, out var parsedEnd))
             {
-                var finOffset = new DateTimeOffset(pFin.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
-                query = query.Where(r => r.FechaOperacion <= finOffset);
+                var endOffset = new DateTimeOffset(parsedEnd.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+                query = query.Where(r => r.FechaOperacion <= endOffset);
             }
 
-            if (!string.IsNullOrWhiteSpace(metodoPago) && !metodoPago.Equals("TODAS", StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(paymentMethod) && !paymentMethod.Equals("TODAS", StringComparison.OrdinalIgnoreCase))
             {
-                var mp = metodoPago.Trim().ToUpperInvariant();
-                query = query.Where(r => r.MetodoPago.ToUpper().Contains(mp));
+                var normalizedMethod = paymentMethod.Trim().ToUpperInvariant();
+                query = query.Where(r => r.MetodoPago.ToUpper().Contains(normalizedMethod));
             }
 
-            var recibos = await query
+            var receipts = await query
                 .OrderByDescending(r => r.FechaOperacion)
                 .ToListAsync(cancellationToken);
 
-            var searchLower = q?.Trim().ToLowerInvariant();
-            var resultado = new List<ReporteReciboDetalladoDTO>();
+            var searchLower = searchQuery?.Trim().ToLowerInvariant();
+            var result = new List<ReporteReciboDetalladoDTO>();
 
-            foreach (var r in recibos)
+            foreach (var receipt in receipts)
             {
-                foreach (var d in r.Detalles)
+                foreach (var detail in receipt.Detalles)
                 {
                     if (!string.IsNullOrWhiteSpace(searchLower))
                     {
-                        var clave = d.Concepto?.Clave?.ToLowerInvariant() ?? string.Empty;
-                        var desc = d.Descripcion.ToLowerInvariant();
-                        var nombre = r.AlumnoNombre.ToLowerInvariant();
-                        var mat = r.AlumnoMatricula.ToLowerInvariant();
-                        var folio = r.FolioAdministrativo.ToLowerInvariant();
+                        var accountCode = detail.Concepto?.Clave?.ToLowerInvariant() ?? string.Empty;
+                        var description = detail.Descripcion.ToLowerInvariant();
+                        var studentName = receipt.AlumnoNombre.ToLowerInvariant();
+                        var enrollmentId = receipt.AlumnoMatricula.ToLowerInvariant();
+                        var folio = receipt.FolioAdministrativo.ToLowerInvariant();
 
-                        if (!clave.Contains(searchLower)
-                            && !desc.Contains(searchLower)
-                            && !nombre.Contains(searchLower)
-                            && !mat.Contains(searchLower)
+                        if (!accountCode.Contains(searchLower)
+                            && !description.Contains(searchLower)
+                            && !studentName.Contains(searchLower)
+                            && !enrollmentId.Contains(searchLower)
                             && !folio.Contains(searchLower))
                         {
                             continue;
                         }
                     }
 
-                    resultado.Add(new ReporteReciboDetalladoDTO(
-                        ReciboId: r.Id,
-                        NumeroRecibo: r.NumeroRecibo,
-                        FolioAdministrativo: r.FolioAdministrativo,
-                        FechaOperacion: r.FechaOperacion,
-                        AlumnoMatricula: r.AlumnoMatricula,
-                        AlumnoNombre: r.AlumnoNombre,
-                        AlumnoCarrera: r.AlumnoCarrera,
-                        AlumnoSemestre: r.AlumnoSemestre,
-                        AlumnoTurno: r.AlumnoTurno,
-                        ConceptoDetalle: d.Descripcion,
-                        Cantidad: d.Cantidad,
-                        CuotaUnitario: d.CuotaUnitario,
-                        DescuentoBeca: d.DescuentoBeca,
-                        ImporteRenglon: d.ImporteTotal,
-                        TotalRecibo: r.Total,
-                        MetodoPago: r.MetodoPago,
-                        ReferenciaBancaria: r.ReferenciaBancaria,
-                        EstadoRecibo: r.Estado,
-                        CajeroUsuario: r.CajeroUsuario));
+                    result.Add(new ReporteReciboDetalladoDTO(
+                        ReciboId: receipt.Id,
+                        NumeroRecibo: receipt.NumeroRecibo,
+                        FolioAdministrativo: receipt.FolioAdministrativo,
+                        FechaOperacion: receipt.FechaOperacion,
+                        AlumnoMatricula: receipt.AlumnoMatricula,
+                        AlumnoNombre: receipt.AlumnoNombre,
+                        AlumnoCarrera: receipt.AlumnoCarrera,
+                        AlumnoSemestre: receipt.AlumnoSemestre,
+                        AlumnoTurno: receipt.AlumnoTurno,
+                        ConceptoDetalle: detail.Descripcion,
+                        Cantidad: detail.Cantidad,
+                        CuotaUnitario: detail.CuotaUnitario,
+                        DescuentoBeca: detail.DescuentoBeca,
+                        ImporteRenglon: detail.ImporteTotal,
+                        TotalRecibo: receipt.Total,
+                        MetodoPago: receipt.MetodoPago,
+                        ReferenciaBancaria: receipt.ReferenciaBancaria,
+                        EstadoRecibo: receipt.Estado,
+                        CajeroUsuario: receipt.CajeroUsuario));
                 }
             }
 
-            return resultado;
+            return result;
         }
         catch (Exception ex)
         {
@@ -274,19 +244,42 @@ public sealed class PolizasService(
         string cashierUser,
         CancellationToken cancellationToken = default)
     {
-        var resumen = await GetPolizaDiariaResumenAsync(request.Fecha.ToString("yyyy-MM-dd"), cancellationToken);
-        var folioPoliza = $"POL-{request.Fecha:yyyyMMdd}-01";
+        var summary = await GetPolizaDiariaResumenAsync(request.Fecha.ToString("yyyy-MM-dd"), cancellationToken);
+        var policyFolio = $"POL-{request.Fecha:yyyyMMdd}-01";
 
         logger.LogInformation("Daily policy closed for '{Date}' with Folio '{Folio}', Total: {Total}, User: '{User}'",
-            request.Fecha, folioPoliza, resumen.TotalGeneral, cashierUser);
+            request.Fecha, policyFolio, summary.TotalGeneral, cashierUser);
 
         return new CierrePolizaResponseDTO(
             Id: Guid.NewGuid(),
-            FolioPoliza: folioPoliza,
+            FolioPoliza: policyFolio,
             Fecha: request.Fecha,
-            Total: resumen.TotalGeneral,
-            TotalRecibos: resumen.TotalRecibos,
+            Total: summary.TotalGeneral,
+            TotalRecibos: summary.TotalRecibos,
             GeneradoPor: cashierUser,
             FechaCierre: DateTimeOffset.UtcNow);
+    }
+
+    /// <summary>
+    /// Aggregates receipt line items by accounting account code and concept description.
+    /// </summary>
+    private static List<PolizaIngresoFilaDTO> GroupByAccountAndConcept(List<DetalleRecibo> lineItems)
+    {
+        return lineItems
+            .GroupBy(d => new
+            {
+                AccountCode = d.Concepto != null && !string.IsNullOrWhiteSpace(d.Concepto.Clave)
+                    ? d.Concepto.Clave
+                    : "5200-001-002",
+                Concept = d.Descripcion
+            })
+            .Select(g => new PolizaIngresoFilaDTO(
+                Cuenta: g.Key.AccountCode,
+                Concepto: g.Key.Concept,
+                Cantidad: g.Sum(x => x.Cantidad),
+                Total: g.Sum(x => x.ImporteTotal)))
+            .OrderBy(f => f.Cuenta)
+            .ThenBy(f => f.Concepto)
+            .ToList();
     }
 }

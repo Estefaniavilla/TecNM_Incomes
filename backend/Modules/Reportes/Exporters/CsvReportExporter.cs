@@ -11,7 +11,7 @@ public static class CsvReportExporter
     {
         var sb = new StringBuilder();
 
-        // 1. Header Metadata Section
+        // 1. Header metadata section
         sb.AppendLine($"\"{Escape(data.Title)}\"");
         if (!string.IsNullOrWhiteSpace(data.Subtitle))
         {
@@ -24,18 +24,18 @@ public static class CsvReportExporter
         }
         sb.AppendLine();
 
-        // 2. Table Column Headers
+        // 2. Table column headers
         var headerLine = string.Join(",", data.Headers.Select(h => $"\"{Escape(h)}\""));
         sb.AppendLine(headerLine);
 
-        // 3. Table Rows
+        // 3. Table rows
         foreach (var row in data.Rows)
         {
             var rowLine = string.Join(",", row.Select(col => $"\"{Escape(col)}\""));
             sb.AppendLine(rowLine);
         }
 
-        // 4. Totals Summary
+        // 4. Totals summary
         if (data.Totals.Count > 0)
         {
             sb.AppendLine();
@@ -46,7 +46,7 @@ public static class CsvReportExporter
             }
         }
 
-        // Return with UTF-8 BOM
+        // Return with UTF-8 BOM for Excel compatibility
         var preamble = Encoding.UTF8.GetPreamble();
         var contentBytes = Encoding.UTF8.GetBytes(sb.ToString());
         var result = new byte[preamble.Length + contentBytes.Length];

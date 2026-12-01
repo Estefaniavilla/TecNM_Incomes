@@ -22,9 +22,9 @@ public sealed class AdeudosController(AdeudosService adeudosService) : Controlle
         [FromQuery] bool soloVencidos = false,
         CancellationToken cancellationToken = default)
     {
-        var adeudos = await adeudosService.ConsultarAdeudosGeneralAsync(
+        var debts = await adeudosService.ConsultarAdeudosGeneralAsync(
             matricula, nombre, concepto, periodoId, estado, fechaCorte, soloVencidos, cancellationToken);
-        return Ok(adeudos);
+        return Ok(debts);
     }
 
     [HttpGet("resumen-vencidos")]
@@ -33,9 +33,9 @@ public sealed class AdeudosController(AdeudosService adeudosService) : Controlle
         [FromQuery] DateOnly? fechaReferencia,
         CancellationToken cancellationToken = default)
     {
-        var resumen = await adeudosService.CalcularResumenSaldosVencidosAsync(
+        var summary = await adeudosService.CalcularResumenSaldosVencidosAsync(
             periodoId, fechaReferencia, cancellationToken);
-        return Ok(resumen);
+        return Ok(summary);
     }
 
     [HttpGet("deudores/fecha-corte")]
@@ -46,9 +46,9 @@ public sealed class AdeudosController(AdeudosService adeudosService) : Controlle
         [FromQuery] bool quitarPagados = true,
         CancellationToken cancellationToken = default)
     {
-        var resultado = await adeudosService.ConsultarDeudoresFechaCorteAsync(
+        var results = await adeudosService.ConsultarDeudoresFechaCorteAsync(
             concepto, fechaCorte, quitarPagados, cancellationToken);
-        return Ok(resultado);
+        return Ok(results);
     }
 
     [HttpGet("deudores/fecha-cuenta")]
@@ -58,9 +58,9 @@ public sealed class AdeudosController(AdeudosService adeudosService) : Controlle
         [FromQuery] string? conceptos,
         CancellationToken cancellationToken = default)
     {
-        var resultado = await adeudosService.ConsultarDeudoresFechaCuentaAsync(
+        var results = await adeudosService.ConsultarDeudoresFechaCuentaAsync(
             fecha, conceptos, cancellationToken);
-        return Ok(resultado);
+        return Ok(results);
     }
 
     [HttpGet("deudores/inscritos")]
@@ -70,9 +70,9 @@ public sealed class AdeudosController(AdeudosService adeudosService) : Controlle
         [FromQuery] DateOnly? fecha,
         CancellationToken cancellationToken = default)
     {
-        var resultado = await adeudosService.ConsultarDeudoresInscritosAsync(
+        var results = await adeudosService.ConsultarDeudoresInscritosAsync(
             concepto, fecha, cancellationToken);
-        return Ok(resultado);
+        return Ok(results);
     }
 
     [HttpPost]
@@ -82,8 +82,8 @@ public sealed class AdeudosController(AdeudosService adeudosService) : Controlle
     {
         try
         {
-            var adeudo = await adeudosService.CrearAdeudoAsync(request, cancellationToken);
-            return Created($"/api/adeudos/{adeudo.IdAdeudo}", adeudo);
+            var debt = await adeudosService.CrearAdeudoAsync(request, cancellationToken);
+            return Created($"/api/adeudos/{debt.IdAdeudo}", debt);
         }
         catch (KeyNotFoundException ex)
         {
@@ -103,8 +103,8 @@ public sealed class AdeudosController(AdeudosService adeudosService) : Controlle
     {
         try
         {
-            var adeudo = await adeudosService.AbonarAdeudoAsync(idAdeudo, request, cancellationToken);
-            return Ok(adeudo);
+            var debt = await adeudosService.AbonarAdeudoAsync(idAdeudo, request, cancellationToken);
+            return Ok(debt);
         }
         catch (KeyNotFoundException ex)
         {
@@ -123,8 +123,8 @@ public sealed class AdeudosController(AdeudosService adeudosService) : Controlle
         [FromQuery] bool soloActivas = true,
         CancellationToken cancellationToken = default)
     {
-        var becas = await adeudosService.ListarBecasAsync(matricula, periodoId, soloActivas, cancellationToken);
-        return Ok(becas);
+        var scholarships = await adeudosService.ListarBecasAsync(matricula, periodoId, soloActivas, cancellationToken);
+        return Ok(scholarships);
     }
 
     [HttpPost("becas")]
@@ -154,8 +154,8 @@ public sealed class AdeudosController(AdeudosService adeudosService) : Controlle
     {
         try
         {
-            var beca = await adeudosService.ToggleBecaAsync(idBeca, cancellationToken);
-            return Ok(beca);
+            var scholarship = await adeudosService.ToggleBecaAsync(idBeca, cancellationToken);
+            return Ok(scholarship);
         }
         catch (KeyNotFoundException ex)
         {

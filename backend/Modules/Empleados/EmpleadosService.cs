@@ -21,7 +21,7 @@ public sealed class EmpleadosService(
     {
         try
         {
-            var empleados = await dbContext.Users
+            var employees = await dbContext.Users
                 .AsNoTracking()
                 .OrderBy(u => u.Name)
                 .Select(u => new EmpleadoDTO(
@@ -34,9 +34,9 @@ public sealed class EmpleadosService(
                     u.CreatedAt))
                 .ToListAsync(cancellationToken);
 
-            if (empleados.Count > 0)
+            if (employees.Count > 0)
             {
-                return empleados;
+                return employees;
             }
         }
         catch
@@ -74,10 +74,10 @@ public sealed class EmpleadosService(
         var username = req.Username.Trim();
         var email = req.Email.Trim().ToLowerInvariant();
 
-        var existe = await dbContext.Users
+        var exists = await dbContext.Users
             .AnyAsync(u => u.Username.ToLower() == username.ToLower() || u.Email.ToLower() == email, cancellationToken);
 
-        if (existe)
+        if (exists)
         {
             throw new InvalidOperationException($"El nombre de usuario '{username}' o el correo '{email}' ya se encuentran registrados.");
         }
@@ -115,10 +115,10 @@ public sealed class EmpleadosService(
         }
 
         var email = req.Email.Trim().ToLowerInvariant();
-        var emailEnUso = await dbContext.Users
+        var emailInUse = await dbContext.Users
             .AnyAsync(u => u.Id != id && u.Email.ToLower() == email, cancellationToken);
 
-        if (emailEnUso)
+        if (emailInUse)
         {
             throw new InvalidOperationException($"El correo '{email}' ya está siendo utilizado por otro usuario.");
         }
@@ -170,10 +170,10 @@ public sealed class EmpleadosService(
         }
 
         // Check if user has issued receipts in Recibos
-        var hasRecibos = await dbContext.Recibos
+        var hasReceipts = await dbContext.Recibos
             .AnyAsync(r => r.CajeroUsuario == user.Username || r.CajeroNombre == user.Name, cancellationToken);
 
-        if (hasRecibos)
+        if (hasReceipts)
         {
             user.IsActive = false;
             await dbContext.SaveChangesAsync(cancellationToken);

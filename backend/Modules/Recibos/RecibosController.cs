@@ -98,7 +98,7 @@ public sealed class RecibosController(RecibosService recibosService) : Controlle
 
         try
         {
-            var (usuario, nombre) = GetCajeroSesion();
+            var (usuario, nombre) = GetCashierSession();
             var recibo = await recibosService.CreateReciboAsync(request, usuario, nombre, false, cancellationToken);
             return CreatedAtAction(nameof(GetByNumero), new { numero = recibo.NumeroRecibo }, recibo);
         }
@@ -125,7 +125,7 @@ public sealed class RecibosController(RecibosService recibosService) : Controlle
 
         try
         {
-            var (usuario, nombre) = GetCajeroSesion();
+            var (usuario, nombre) = GetCashierSession();
             var recibo = await recibosService.CreateReciboAsync(request, usuario, nombre, true, cancellationToken);
             return Ok(recibo);
         }
@@ -155,9 +155,9 @@ public sealed class RecibosController(RecibosService recibosService) : Controlle
 
         try
         {
-            var (usuario, _) = GetCajeroSesion();
-            var resultado = await recibosService.CancelReciboAsync(id, request.Motivo, usuario, cancellationToken);
-            return Ok(resultado);
+            var (usuario, _) = GetCashierSession();
+            var result = await recibosService.CancelReciboAsync(id, request.Motivo, usuario, cancellationToken);
+            return Ok(result);
         }
         catch (ArgumentException ex)
         {
@@ -194,9 +194,9 @@ public sealed class RecibosController(RecibosService recibosService) : Controlle
 
         try
         {
-            var (usuario, _) = GetCajeroSesion();
-            var resultado = await recibosService.CancelReciboByNumeroAsync(numero, request.Motivo, usuario, cancellationToken);
-            return Ok(resultado);
+            var (usuario, _) = GetCashierSession();
+            var result = await recibosService.CancelReciboByNumeroAsync(numero, request.Motivo, usuario, cancellationToken);
+            return Ok(result);
         }
         catch (ArgumentException ex)
         {
@@ -222,9 +222,9 @@ public sealed class RecibosController(RecibosService recibosService) : Controlle
         [FromQuery] DateOnly? fecha,
         CancellationToken cancellationToken)
     {
-        var (usuario, _) = GetCajeroSesion();
-        var resumen = await recibosService.GetCorteTurnoAsync(fecha, usuario, cancellationToken);
-        return Ok(resumen);
+        var (usuario, _) = GetCashierSession();
+        var summary = await recibosService.GetCorteTurnoAsync(fecha, usuario, cancellationToken);
+        return Ok(summary);
     }
 
     /// <summary>
@@ -270,16 +270,16 @@ public sealed class RecibosController(RecibosService recibosService) : Controlle
         [FromRoute] long numero,
         CancellationToken cancellationToken)
     {
-        var resumen = await recibosService.GetEstadoResumenAsync(numero, cancellationToken);
-        if (resumen is null)
+        var summary = await recibosService.GetEstadoResumenAsync(numero, cancellationToken);
+        if (summary is null)
         {
             return NotFound(new { message = $"No se encontró el recibo #{numero}." });
         }
 
-        return Ok(resumen);
+        return Ok(summary);
     }
 
-    private (string usuario, string nombre) GetCajeroSesion()
+    private (string usuario, string nombre) GetCashierSession()
     {
         var usuario = User.FindFirst("name")?.Value
             ?? User.Identity?.Name

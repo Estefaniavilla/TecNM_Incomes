@@ -19,8 +19,8 @@ public sealed class EmpleadosController(EmpleadosService empleadosService) : Con
     [ProducesResponseType(typeof(List<EmpleadoDTO>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<EmpleadoDTO>>> ListarEmpleados(CancellationToken cancellationToken)
     {
-        var empleados = await empleadosService.ListarEmpleadosAsync(cancellationToken);
-        return Ok(empleados);
+        var employees = await empleadosService.ListarEmpleadosAsync(cancellationToken);
+        return Ok(employees);
     }
 
     /// <summary>
@@ -31,13 +31,13 @@ public sealed class EmpleadosController(EmpleadosService empleadosService) : Con
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<EmpleadoDTO>> GetById([FromRoute] Guid id, CancellationToken cancellationToken)
     {
-        var empleado = await empleadosService.GetByIdAsync(id, cancellationToken);
-        if (empleado is null)
+        var employee = await empleadosService.GetByIdAsync(id, cancellationToken);
+        if (employee is null)
         {
             return NotFound(new { message = $"Empleado con ID '{id}' no encontrado." });
         }
 
-        return Ok(empleado);
+        return Ok(employee);
     }
 
     /// <summary>
@@ -59,8 +59,8 @@ public sealed class EmpleadosController(EmpleadosService empleadosService) : Con
 
         try
         {
-            var empleado = await empleadosService.CrearEmpleadoAsync(req, cancellationToken);
-            return Created($"/api/empleados/{empleado.Id}", empleado);
+            var employee = await empleadosService.CrearEmpleadoAsync(req, cancellationToken);
+            return Created($"/api/empleados/{employee.Id}", employee);
         }
         catch (InvalidOperationException ex)
         {
@@ -88,8 +88,8 @@ public sealed class EmpleadosController(EmpleadosService empleadosService) : Con
 
         try
         {
-            var actualizado = await empleadosService.ActualizarEmpleadoAsync(id, req, cancellationToken);
-            return Ok(actualizado);
+            var updated = await empleadosService.ActualizarEmpleadoAsync(id, req, cancellationToken);
+            return Ok(updated);
         }
         catch (KeyNotFoundException ex)
         {
@@ -113,8 +113,8 @@ public sealed class EmpleadosController(EmpleadosService empleadosService) : Con
     {
         try
         {
-            var actualizado = await empleadosService.ToggleStatusAsync(id, cancellationToken);
-            return Ok(actualizado);
+            var updated = await empleadosService.ToggleStatusAsync(id, cancellationToken);
+            return Ok(updated);
         }
         catch (KeyNotFoundException ex)
         {

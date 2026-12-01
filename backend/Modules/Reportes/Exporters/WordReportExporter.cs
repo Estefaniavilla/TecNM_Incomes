@@ -142,7 +142,7 @@ public static class WordReportExporter
         sb.AppendLine("</head>");
         sb.AppendLine("<body>");
 
-        // Institutional Header
+        // Institutional header
         sb.AppendLine("<table class='header-table'>");
         sb.AppendLine("  <tr>");
         sb.AppendLine("    <td style='border:none;'>");
@@ -168,7 +168,7 @@ public static class WordReportExporter
             sb.AppendLine("</div>");
         }
 
-        // Table Content
+        // Table content
         sb.AppendLine("<table class='data-table'>");
         sb.AppendLine("  <thead><tr>");
         foreach (var h in data.Headers)
@@ -204,7 +204,7 @@ public static class WordReportExporter
         sb.AppendLine("  </tbody>");
         sb.AppendLine("</table>");
 
-        // Totals
+        // Totals section
         if (data.Totals.Count > 0)
         {
             sb.AppendLine("<table class='totals-table'>");
@@ -221,17 +221,17 @@ public static class WordReportExporter
             sb.AppendLine("</table>");
         }
 
-        // Signatures
-        var elaboro = data.ElaboradoPor ?? "Cajero en Turno";
-        var reviso = data.RevisadoPor ?? "Jefe de Departamento de Recursos Financieros";
+        // Signature block
+        var preparedBy = data.ElaboradoPor ?? "Cajero en Turno";
+        var reviewedBy = data.RevisadoPor ?? "Jefe de Departamento de Recursos Financieros";
         sb.AppendLine("<table class='signatures-table'>");
         sb.AppendLine("  <tr>");
         sb.AppendLine("    <td>");
-        sb.AppendLine($"      <div class='signature-line'>{System.Net.WebUtility.HtmlEncode(elaboro)}</div>");
+        sb.AppendLine($"      <div class='signature-line'>{System.Net.WebUtility.HtmlEncode(preparedBy)}</div>");
         sb.AppendLine("      <div class='signature-role'>ELABORÓ</div>");
         sb.AppendLine("    </td>");
         sb.AppendLine("    <td>");
-        sb.AppendLine($"      <div class='signature-line'>{System.Net.WebUtility.HtmlEncode(reviso)}</div>");
+        sb.AppendLine($"      <div class='signature-line'>{System.Net.WebUtility.HtmlEncode(reviewedBy)}</div>");
         sb.AppendLine("      <div class='signature-role'>REVISÓ Y AUTORIZÓ</div>");
         sb.AppendLine("    </td>");
         sb.AppendLine("  </tr>");

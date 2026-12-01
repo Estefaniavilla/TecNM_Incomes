@@ -36,109 +36,109 @@ public sealed class DashboardService(
         try
         {
             // 1. Base query scoped by role and shift
-            var (recibosQuery, scopeLabel) = BuildRoleScopedQuery(normalizedUsername, displayName, normalizedRole);
+            var (receiptsQuery, scopeLabel) = BuildRoleScopedQuery(normalizedUsername, displayName, normalizedRole);
 
-            var allScopedRecibos = await recibosQuery
+            var allScopedReceipts = await receiptsQuery
                 .Include(r => r.Detalles)
                 .OrderByDescending(r => r.FechaOperacion)
                 .ToListAsync(cancellationToken);
 
             // 2. Reference date (today if receipts exist today, otherwise most recent receipt date)
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var hasToday = allScopedRecibos.Any(r => DateOnly.FromDateTime(r.FechaOperacion.UtcDateTime) == today);
-            var refDate = hasToday || allScopedRecibos.Count == 0
+            var hasToday = allScopedReceipts.Any(r => DateOnly.FromDateTime(r.FechaOperacion.UtcDateTime) == today);
+            var refDate = hasToday || allScopedReceipts.Count == 0
                 ? today
-                : DateOnly.FromDateTime(allScopedRecibos[0].FechaOperacion.UtcDateTime);
+                : DateOnly.FromDateTime(allScopedReceipts[0].FechaOperacion.UtcDateTime);
 
             // 3. Filter receipts by active period ('hoy' | 'semana' | 'mes')
-            var recibosPeriodo = FilterByPeriod(allScopedRecibos, refDate, normalizedPeriodo);
-            var recibosVigentes = recibosPeriodo.Where(r => !string.Equals(r.Estado, "CANCELADO", StringComparison.OrdinalIgnoreCase)).ToList();
+            var periodReceipts = FilterByPeriod(allScopedReceipts, refDate, normalizedPeriodo);
+            var activeReceipts = periodReceipts.Where(r => !string.Equals(r.Estado, "CANCELADO", StringComparison.OrdinalIgnoreCase)).ToList();
 
             // 4. Top KPI Calculations
-            var recaudacionTotal = recibosVigentes.Sum(r => r.Total);
-            var metaObjetivo = normalizedPeriodo switch
+            var totalRevenue = activeReceipts.Sum(r => r.Total);
+            var targetGoal = normalizedPeriodo switch
             {
                 "hoy" => string.Equals(normalizedRole, "Admin", StringComparison.OrdinalIgnoreCase) ? 165000m : 65000m,
                 "semana" => string.Equals(normalizedRole, "Admin", StringComparison.OrdinalIgnoreCase) ? 850000m : 320000m,
                 _ => string.Equals(normalizedRole, "Admin", StringComparison.OrdinalIgnoreCase) ? 3200000m : 1250000m
             };
 
-            var totalRecibosEmitidos = recibosVigentes.Count;
-            var ultimoFolio = recibosPeriodo.Count > 0
-                ? recibosPeriodo.Max(r => r.NumeroRecibo).ToString()
+            var totalIssuedReceipts = activeReceipts.Count;
+            var lastFolio = periodReceipts.Count > 0
+                ? periodReceipts.Max(r => r.NumeroRecibo).ToString()
                 : "0";
-            var promedioPorRecibo = totalRecibosEmitidos > 0
-                ? Math.Round(recaudacionTotal / totalRecibosEmitidos, 2)
+            var averagePerReceipt = totalIssuedReceipts > 0
+                ? Math.Round(totalRevenue / totalIssuedReceipts, 2)
                 : 0m;
 
             // 5. Student attendance & pending debt compliance
-            var matriculasAtendidas = recibosVigentes
+            var attendedEnrollments = activeReceipts
                 .Select(r => r.AlumnoMatricula)
                 .Where(m => !string.IsNullOrWhiteSpace(m))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            var totalAlumnosAtendidos = matriculasAtendidas.Count;
+            var totalStudentsAttended = attendedEnrollments.Count;
 
-            var matriculasConAdeudo = await dbContext.Adeudos
+            var enrollmentsWithDebt = await dbContext.Adeudos
                 .AsNoTracking()
                 .Where(a => a.Estado == "PENDIENTE" || a.Estado == "PARCIAL")
                 .Select(a => a.Matricula)
                 .Distinct()
                 .ToListAsync(cancellationToken);
 
-            var adeudoSet = new HashSet<string>(matriculasConAdeudo, StringComparer.OrdinalIgnoreCase);
-            var conAdeudoCount = matriculasAtendidas.Count(m => adeudoSet.Contains(m));
-            var pctAlCorriente = totalAlumnosAtendidos > 0
-                ? (int)Math.Round(((totalAlumnosAtendidos - conAdeudoCount) / (double)totalAlumnosAtendidos) * 100)
+            var debtSet = new HashSet<string>(enrollmentsWithDebt, StringComparer.OrdinalIgnoreCase);
+            var withDebtCount = attendedEnrollments.Count(m => debtSet.Contains(m));
+            var pctUpToDate = totalStudentsAttended > 0
+                ? (int)Math.Round(((totalStudentsAttended - withDebtCount) / (double)totalStudentsAttended) * 100)
                 : 100;
-            var pctConAdeudo = 100 - pctAlCorriente;
+            var pctWithDebt = 100 - pctUpToDate;
 
             // 6. Recovered Debts
-            var detallesVigentes = recibosVigentes.SelectMany(r => r.Detalles.Select(d => new { r.AlumnoMatricula, Detalle = d })).ToList();
-            var regularizacionDetalles = detallesVigentes.Where(x =>
+            var activeDetails = activeReceipts.SelectMany(r => r.Detalles.Select(d => new { r.AlumnoMatricula, Detail = d })).ToList();
+            var regularizationDetails = activeDetails.Where(x =>
             {
-                var desc = x.Detalle.Descripcion.ToLowerInvariant();
+                var desc = x.Detail.Descripcion.ToLowerInvariant();
                 return desc.Contains("adeudo") || desc.Contains("previo") || desc.Contains("regularizacion") || desc.Contains("especial");
             }).ToList();
 
-            var adeudosRecuperadosMonto = regularizacionDetalles.Sum(x => x.Detalle.ImporteTotal);
-            var alumnosAdeudoRecuperado = regularizacionDetalles
+            var recoveredDebtsAmount = regularizationDetails.Sum(x => x.Detail.ImporteTotal);
+            var studentsDebtRecovered = regularizationDetails
                 .Select(x => x.AlumnoMatricula)
                 .Where(m => !string.IsNullOrWhiteSpace(m))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Count();
 
             // 7. Payment Methods Breakdown
-            var metodosPago = BuildPaymentMethodsBreakdown(recibosVigentes);
+            var paymentMethods = BuildPaymentMethodsBreakdown(activeReceipts);
 
             // 8. Weekly Revenue Trend (Monday - Saturday)
-            var (tendenciaSemanal, promedioSemanal) = BuildWeeklyTrend(allScopedRecibos, refDate);
+            var (weeklyTrend, weeklyAverage) = BuildWeeklyTrend(allScopedReceipts, refDate);
 
             // 9. Top 4 Revenue Concepts
-            var conceptosTop = BuildTopConcepts(detallesVigentes.Select(x => x.Detalle).ToList());
+            var topConcepts = BuildTopConcepts(activeDetails.Select(x => x.Detail).ToList());
 
             // 10. Recent Receipts with Real Student Matriculas & Names (verified against Alumnos table if needed)
-            var sourceForTable = recibosPeriodo.Count > 0 ? recibosPeriodo : allScopedRecibos;
+            var sourceForTable = periodReceipts.Count > 0 ? periodReceipts : allScopedReceipts;
             var recentSlice = sourceForTable.Take(5).ToList();
-            var matriculasLookup = recentSlice.Select(r => r.AlumnoMatricula).Distinct().ToList();
-            var alumnosMap = await dbContext.Alumnos
+            var enrollmentLookup = recentSlice.Select(r => r.AlumnoMatricula).Distinct().ToList();
+            var studentsMap = await dbContext.Alumnos
                 .AsNoTracking()
-                .Where(a => matriculasLookup.Contains(a.Matricula))
+                .Where(a => enrollmentLookup.Contains(a.Matricula))
                 .ToDictionaryAsync(a => a.Matricula, a => a.NombreCompleto, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
-            var ultimosRecibos = recentSlice.Select(r =>
+            var recentReceipts = recentSlice.Select(r =>
             {
-                var nombreReal = !string.IsNullOrWhiteSpace(r.AlumnoNombre) && !r.AlumnoNombre.Equals("Estudiante TecNM", StringComparison.OrdinalIgnoreCase)
+                var realName = !string.IsNullOrWhiteSpace(r.AlumnoNombre) && !r.AlumnoNombre.Equals("Estudiante TecNM", StringComparison.OrdinalIgnoreCase)
                     ? r.AlumnoNombre
-                    : (alumnosMap.TryGetValue(r.AlumnoMatricula, out var dbName) ? dbName : r.AlumnoNombre);
+                    : (studentsMap.TryGetValue(r.AlumnoMatricula, out var dbName) ? dbName : r.AlumnoNombre);
 
                 return new ReciboDashboardItemDTO(
                     Id: r.Id,
                     Folio: r.NumeroRecibo > 0 ? r.NumeroRecibo.ToString() : r.FolioAdministrativo,
                     Matricula: r.AlumnoMatricula,
-                    Alumno: nombreReal,
-                    MetodoPago: FormatMetodoPago(r.MetodoPago, r.ReferenciaBancaria),
+                    Alumno: realName,
+                    MetodoPago: FormatPaymentMethod(r.MetodoPago, r.ReferenciaBancaria),
                     Monto: r.Total,
                     Estado: string.Equals(r.Estado, "CANCELADO", StringComparison.OrdinalIgnoreCase) ? "Cancelado" : "Pagado",
                     FechaOperacion: r.FechaOperacion,
@@ -151,21 +151,21 @@ public sealed class DashboardService(
                 ScopeLabel: scopeLabel,
                 Periodo: normalizedPeriodo,
                 FechaReferencia: refDate.ToString("yyyy-MM-dd"),
-                RecaudacionTotal: recaudacionTotal,
-                MetaObjetivo: metaObjetivo,
-                TotalRecibosEmitidos: totalRecibosEmitidos,
-                UltimoFolio: ultimoFolio,
-                PromedioPorRecibo: promedioPorRecibo,
-                TotalAlumnosAtendidos: totalAlumnosAtendidos,
-                PorcentajeAlCorriente: pctAlCorriente,
-                PorcentajeConAdeudo: pctConAdeudo,
-                AdeudosRecuperadosMonto: adeudosRecuperadosMonto,
-                AlumnosAdeudoRecuperado: alumnosAdeudoRecuperado,
-                MetodosPago: metodosPago,
-                TendenciaSemanal: tendenciaSemanal,
-                PromedioSemanal: promedioSemanal,
-                ConceptosTop: conceptosTop,
-                UltimosRecibos: ultimosRecibos);
+                RecaudacionTotal: totalRevenue,
+                MetaObjetivo: targetGoal,
+                TotalRecibosEmitidos: totalIssuedReceipts,
+                UltimoFolio: lastFolio,
+                PromedioPorRecibo: averagePerReceipt,
+                TotalAlumnosAtendidos: totalStudentsAttended,
+                PorcentajeAlCorriente: pctUpToDate,
+                PorcentajeConAdeudo: pctWithDebt,
+                AdeudosRecuperadosMonto: recoveredDebtsAmount,
+                AlumnosAdeudoRecuperado: studentsDebtRecovered,
+                MetodosPago: paymentMethods,
+                TendenciaSemanal: weeklyTrend,
+                PromedioSemanal: weeklyAverage,
+                ConceptosTop: topConcepts,
+                UltimosRecibos: recentReceipts);
         }
         catch (Exception ex)
         {
@@ -265,61 +265,61 @@ public sealed class DashboardService(
         return recibos;
     }
 
-    private static List<MetodoPagoDesgloseDTO> BuildPaymentMethodsBreakdown(List<Recibo> recibosVigentes)
+    private static List<MetodoPagoDesgloseDTO> BuildPaymentMethodsBreakdown(List<Recibo> activeReceipts)
     {
-        decimal tarjeta = 0m, transferencia = 0m, efectivo = 0m, referenciado = 0m;
+        decimal card = 0m, transfer = 0m, cash = 0m, referenced = 0m;
 
-        foreach (var r in recibosVigentes)
+        foreach (var r in activeReceipts)
         {
-            var m = (r.MetodoPago ?? string.Empty).ToUpperInvariant();
-            if (m.Contains("TARJETA") || m.Contains("CREDITO") || m.Contains("DEBITO"))
+            var method = (r.MetodoPago ?? string.Empty).ToUpperInvariant();
+            if (method.Contains("TARJETA") || method.Contains("CREDITO") || method.Contains("DEBITO"))
             {
-                tarjeta += r.Total;
+                card += r.Total;
             }
-            else if (m.Contains("SPEI") || m.Contains("TRANSFERENCIA"))
+            else if (method.Contains("SPEI") || method.Contains("TRANSFERENCIA"))
             {
-                transferencia += r.Total;
+                transfer += r.Total;
             }
-            else if (m.Contains("DEPOSITO") || (!string.IsNullOrWhiteSpace(r.ReferenciaBancaria) && r.ReferenciaBancaria != "0"))
+            else if (method.Contains("DEPOSITO") || (!string.IsNullOrWhiteSpace(r.ReferenciaBancaria) && r.ReferenciaBancaria != "0"))
             {
-                referenciado += r.Total;
+                referenced += r.Total;
             }
             else
             {
-                efectivo += r.Total;
+                cash += r.Total;
             }
         }
 
-        var total = tarjeta + transferencia + efectivo + referenciado;
+        var total = card + transfer + cash + referenced;
         int Pct(decimal v) => total > 0 ? (int)Math.Round((v / total) * 100) : 0;
 
         return
         [
-            new("tarjeta", "Tarjeta Débito/Crédito", tarjeta, Pct(tarjeta), "#1B396A"),
-            new("transferencia", "Transferencia SPEI", transferencia, Pct(transferencia), "#3B82F6"),
-            new("efectivo", "Efectivo", efectivo, Pct(efectivo), "#C5A059"),
-            new("referenciado", "Depósito Referenciado", referenciado, Pct(referenciado), "#10B981")
+            new("tarjeta", "Tarjeta Débito/Crédito", card, Pct(card), "#1B396A"),
+            new("transferencia", "Transferencia SPEI", transfer, Pct(transfer), "#3B82F6"),
+            new("efectivo", "Efectivo", cash, Pct(cash), "#C5A059"),
+            new("referenciado", "Depósito Referenciado", referenced, Pct(referenced), "#10B981")
         ];
     }
 
-    private static (List<DiaBarraDTO> Barras, decimal Promedio) BuildWeeklyTrend(List<Recibo> allRecibos, DateOnly refDate)
+    private static (List<DiaBarraDTO> Bars, decimal Average) BuildWeeklyTrend(List<Recibo> allReceipts, DateOnly refDate)
     {
         var dayOfWeek = (int)refDate.DayOfWeek;
         var distToMon = (dayOfWeek + 6) % 7;
         var monday = refDate.AddDays(-distToMon);
         var sunday = monday.AddDays(6);
 
-        var nombresDias = new Dictionary<int, string>
+        var dayNames = new Dictionary<int, string>
         {
             [1] = "Lun", [2] = "Mar", [3] = "Mié", [4] = "Jue", [5] = "Vie", [6] = "Sáb"
         };
 
-        var acumulado = new Dictionary<int, decimal>
+        var accumulated = new Dictionary<int, decimal>
         {
             [1] = 0m, [2] = 0m, [3] = 0m, [4] = 0m, [5] = 0m, [6] = 0m
         };
 
-        foreach (var r in allRecibos)
+        foreach (var r in allReceipts)
         {
             if (string.Equals(r.Estado, "CANCELADO", StringComparison.OrdinalIgnoreCase)) continue;
             var d = DateOnly.FromDateTime(r.FechaOperacion.UtcDateTime);
@@ -327,61 +327,61 @@ public sealed class DashboardService(
             var dow = (int)d.DayOfWeek;
             if (dow >= 1 && dow <= 6)
             {
-                acumulado[dow] += r.Total;
+                accumulated[dow] += r.Total;
             }
         }
 
-        var maxMonto = Math.Max(acumulado.Values.Max(), 1000m);
-        var diaMax = acumulado.OrderByDescending(kv => kv.Value).First().Key;
+        var maxAmount = Math.Max(accumulated.Values.Max(), 1000m);
+        var maxDay = accumulated.OrderByDescending(kv => kv.Value).First().Key;
 
-        var barras = acumulado.Select(kv =>
+        var bars = accumulated.Select(kv =>
         {
-            var monto = kv.Value;
-            var pct = monto > 0 ? (int)Math.Min(100, Math.Max(15, Math.Round((monto / maxMonto) * 100))) : 8;
-            var etiqueta = monto >= 1000
-                ? $"${(monto / 1000m):0.#}k"
-                : $"${monto:0}";
+            var amount = kv.Value;
+            var pct = amount > 0 ? (int)Math.Min(100, Math.Max(15, Math.Round((amount / maxAmount) * 100))) : 8;
+            var label = amount >= 1000
+                ? $"${(amount / 1000m):0.#}k"
+                : $"${amount:0}";
 
             return new DiaBarraDTO(
-                Dia: nombresDias[kv.Key],
-                DiaCorto: nombresDias[kv.Key],
-                Monto: monto,
-                EtiquetaK: etiqueta,
+                Dia: dayNames[kv.Key],
+                DiaCorto: dayNames[kv.Key],
+                Monto: amount,
+                EtiquetaK: label,
                 PorcentajeAltura: pct,
-                EsDestacado: monto > 0 && kv.Key == diaMax);
+                EsDestacado: amount > 0 && kv.Key == maxDay);
         }).ToList();
 
-        var promedio = Math.Round(acumulado.Values.Average(), 2);
-        return (barras, promedio);
+        var average = Math.Round(accumulated.Values.Average(), 2);
+        return (bars, average);
     }
 
-    private static List<ConceptoProgresoDTO> BuildTopConcepts(List<DetalleRecibo> detalles)
+    private static List<ConceptoProgresoDTO> BuildTopConcepts(List<DetalleRecibo> details)
     {
-        if (detalles.Count == 0) return [];
+        if (details.Count == 0) return [];
 
-        var agrupado = detalles
+        var grouped = details
             .GroupBy(d => string.IsNullOrWhiteSpace(d.Descripcion) ? "Otros Derechos" : d.Descripcion.Trim())
-            .Select(g => new { Nombre = g.Key, Monto = g.Sum(x => x.ImporteTotal) })
-            .OrderByDescending(x => x.Monto)
+            .Select(g => new { Name = g.Key, Amount = g.Sum(x => x.ImporteTotal) })
+            .OrderByDescending(x => x.Amount)
             .ToList();
 
-        var total = agrupado.Sum(x => x.Monto);
+        var total = grouped.Sum(x => x.Amount);
 
-        return agrupado
+        return grouped
             .Take(4)
             .Select(x => new ConceptoProgresoDTO(
-                Nombre: x.Nombre,
-                Monto: x.Monto,
-                Porcentaje: total > 0 ? (int)Math.Round((x.Monto / total) * 100) : 0))
+                Nombre: x.Name,
+                Monto: x.Amount,
+                Porcentaje: total > 0 ? (int)Math.Round((x.Amount / total) * 100) : 0))
             .ToList();
     }
 
-    private static string FormatMetodoPago(string? metodoPago, string? referencia)
+    private static string FormatPaymentMethod(string? paymentMethod, string? reference)
     {
-        var m = (metodoPago ?? string.Empty).ToUpperInvariant();
-        if (m.Contains("TARJETA") || m.Contains("CREDITO") || m.Contains("DEBITO")) return "Tarjeta Débito";
-        if (m.Contains("SPEI") || m.Contains("TRANSFERENCIA")) return "Transferencia SPEI";
-        if (m.Contains("DEPOSITO") || (!string.IsNullOrWhiteSpace(referencia) && referencia != "0")) return "Depósito Bancario";
+        var method = (paymentMethod ?? string.Empty).ToUpperInvariant();
+        if (method.Contains("TARJETA") || method.Contains("CREDITO") || method.Contains("DEBITO")) return "Tarjeta Débito";
+        if (method.Contains("SPEI") || method.Contains("TRANSFERENCIA")) return "Transferencia SPEI";
+        if (method.Contains("DEPOSITO") || (!string.IsNullOrWhiteSpace(reference) && reference != "0")) return "Depósito Bancario";
         return "Efectivo";
     }
 }

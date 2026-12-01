@@ -38,8 +38,8 @@ public sealed class AlumnosController(AlumnosService alumnosService) : Controlle
         [FromQuery] int? limite,
         CancellationToken cancellationToken)
     {
-        var resultados = await alumnosService.BuscarAlumnosAsync(q, limite, cancellationToken);
-        return Ok(resultados);
+        var results = await alumnosService.BuscarAlumnosAsync(q, limite, cancellationToken);
+        return Ok(results);
     }
 
     /// <summary>
@@ -51,8 +51,8 @@ public sealed class AlumnosController(AlumnosService alumnosService) : Controlle
     [ProducesResponseType(typeof(List<CarreraCatalogoDTO>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<CarreraCatalogoDTO>>> GetCarreras(CancellationToken cancellationToken)
     {
-        var carreras = await alumnosService.GetCarrerasAsync(cancellationToken);
-        return Ok(carreras);
+        var careers = await alumnosService.GetCarrerasAsync(cancellationToken);
+        return Ok(careers);
     }
 
     /// <summary>
@@ -65,13 +65,13 @@ public sealed class AlumnosController(AlumnosService alumnosService) : Controlle
         [FromRoute] string matricula,
         CancellationToken cancellationToken)
     {
-        var alumno = await alumnosService.GetAlumnoAsync(matricula, cancellationToken);
-        if (alumno is null)
+        var student = await alumnosService.GetAlumnoAsync(matricula, cancellationToken);
+        if (student is null)
         {
             return NotFound(new { message = $"No se encontró al alumno con matrícula '{matricula}'." });
         }
 
-        return Ok(alumno);
+        return Ok(student);
     }
 
     /// <summary>
@@ -83,8 +83,8 @@ public sealed class AlumnosController(AlumnosService alumnosService) : Controlle
         [FromRoute] string matricula,
         CancellationToken cancellationToken)
     {
-        var historial = await alumnosService.GetHistorialMatriculasAsync(matricula, cancellationToken);
-        return Ok(historial);
+        var history = await alumnosService.GetHistorialMatriculasAsync(matricula, cancellationToken);
+        return Ok(history);
     }
 
     /// <summary>
@@ -103,8 +103,8 @@ public sealed class AlumnosController(AlumnosService alumnosService) : Controlle
         try
         {
             var user = User.FindFirst("name")?.Value ?? User.Identity?.Name ?? "cajero1";
-            var resultado = await alumnosService.CambiarMatriculaAsync(matricula, req, user, cancellationToken);
-            return Ok(resultado);
+            var result = await alumnosService.CambiarMatriculaAsync(matricula, req, user, cancellationToken);
+            return Ok(result);
         }
         catch (ArgumentException ex)
         {
@@ -129,8 +129,8 @@ public sealed class AlumnosController(AlumnosService alumnosService) : Controlle
         [FromRoute] string matricula,
         CancellationToken cancellationToken)
     {
-        var adeudos = await alumnosService.GetAdeudosAlumnoAsync(matricula, cancellationToken);
-        return Ok(adeudos);
+        var debts = await alumnosService.GetAdeudosAlumnoAsync(matricula, cancellationToken);
+        return Ok(debts);
     }
 
     /// <summary>
@@ -142,8 +142,8 @@ public sealed class AlumnosController(AlumnosService alumnosService) : Controlle
         [FromRoute] string matricula,
         CancellationToken cancellationToken)
     {
-        var becas = await alumnosService.GetBecasAlumnoAsync(matricula, cancellationToken);
-        return Ok(becas);
+        var scholarships = await alumnosService.GetBecasAlumnoAsync(matricula, cancellationToken);
+        return Ok(scholarships);
     }
 
     /// <summary>

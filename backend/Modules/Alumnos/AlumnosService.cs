@@ -38,32 +38,32 @@ public sealed class AlumnosService(
                     || (a.NumeroFicha != null && a.NumeroFicha.ToLower().Contains(q)));
             }
 
-            var alumnos = await queryable
+            var students = await queryable
                 .OrderBy(a => a.NombreCompleto)
                 .Take(maxResults)
                 .Select(a => ToDTO(a, null))
                 .ToListAsync(cancellationToken);
 
             // 2. If a specific query was provided, check if it matches a historical enrollment ID
-            if (!string.IsNullOrEmpty(q) && alumnos.Count < maxResults)
+            if (!string.IsNullOrEmpty(q) && students.Count < maxResults)
             {
-                var historicos = await dbContext.AlumnoMatriculasHistorial
+                var historicalRecords = await dbContext.AlumnoMatriculasHistorial
                     .AsNoTracking()
                     .Include(h => h.Alumno)
                     .Where(h => h.MatriculaPrevia.ToLower().Contains(q))
                     .Take(10)
                     .ToListAsync(cancellationToken);
 
-                foreach (var hist in historicos)
+                foreach (var historyRecord in historicalRecords)
                 {
-                    if (hist.Alumno is not null && !alumnos.Any(a => a.Matricula == hist.Alumno.Matricula))
+                    if (historyRecord.Alumno is not null && !students.Any(a => a.Matricula == historyRecord.Alumno.Matricula))
                     {
-                        alumnos.Add(ToDTO(hist.Alumno, hist.MatriculaPrevia));
+                        students.Add(ToDTO(historyRecord.Alumno, historyRecord.MatriculaPrevia));
                     }
                 }
             }
 
-            return alumnos;
+            return students;
         }
         catch (Exception ex)
         {
@@ -171,24 +171,24 @@ public sealed class AlumnosService(
         var m = matricula.Trim();
 
         // Direct match
-        var alumno = await dbContext.Alumnos
+        var student = await dbContext.Alumnos
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.Matricula.ToLower() == m.ToLower(), cancellationToken);
 
-        if (alumno is not null)
+        if (student is not null)
         {
-            return ToDTO(alumno, null);
+            return ToDTO(student, null);
         }
 
         // Search in historical matriculas
-        var historial = await dbContext.AlumnoMatriculasHistorial
+        var historyEntry = await dbContext.AlumnoMatriculasHistorial
             .AsNoTracking()
             .Include(h => h.Alumno)
             .FirstOrDefaultAsync(h => h.MatriculaPrevia.ToLower() == m.ToLower(), cancellationToken);
 
-        if (historial?.Alumno is not null)
+        if (historyEntry?.Alumno is not null)
         {
-            return ToDTO(historial.Alumno, historial.MatriculaPrevia);
+            return ToDTO(historyEntry.Alumno, historyEntry.MatriculaPrevia);
         }
 
         return null;
@@ -228,46 +228,46 @@ public sealed class AlumnosService(
             throw new ArgumentException("The new enrollment ID (matricula) cannot be empty.");
         }
 
-        var mActual = matriculaActual.Trim();
-        var mNueva = req.NuevaMatricula.Trim();
+        var currentMatricula = matriculaActual.Trim();
+        var newMatricula = req.NuevaMatricula.Trim();
 
-        if (string.Equals(mActual, mNueva, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(currentMatricula, newMatricula, StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException("The new enrollment ID must differ from the current one.");
         }
 
-        var alumno = await dbContext.Alumnos
-            .FirstOrDefaultAsync(a => a.Matricula.ToLower() == mActual.ToLower(), cancellationToken);
+        var student = await dbContext.Alumnos
+            .FirstOrDefaultAsync(a => a.Matricula.ToLower() == currentMatricula.ToLower(), cancellationToken);
 
-        if (alumno is null)
+        if (student is null)
         {
             throw new KeyNotFoundException($"Student with enrollment ID '{matriculaActual}' was not found.");
         }
 
-        var existeNueva = await dbContext.Alumnos
-            .AnyAsync(a => a.Matricula.ToLower() == mNueva.ToLower(), cancellationToken);
+        var newMatriculaExists = await dbContext.Alumnos
+            .AnyAsync(a => a.Matricula.ToLower() == newMatricula.ToLower(), cancellationToken);
 
-        if (existeNueva)
+        if (newMatriculaExists)
         {
-            throw new InvalidOperationException($"The enrollment ID '{mNueva}' is already assigned to another student.");
+            throw new InvalidOperationException($"The enrollment ID '{newMatricula}' is already assigned to another student.");
         }
 
-        var historial = new AlumnoMatriculaHistorial
+        var historyEntry = new AlumnoMatriculaHistorial
         {
-            MatriculaAlumno = mNueva,
-            MatriculaPrevia = alumno.Matricula,
+            MatriculaAlumno = newMatricula,
+            MatriculaPrevia = student.Matricula,
             IdPeriodo = req.IdPeriodo,
             MotivoCambio = req.MotivoCambio,
             FechaRegistro = DateTimeOffset.UtcNow
         };
 
-        alumno.Matricula = mNueva;
-        dbContext.AlumnoMatriculasHistorial.Add(historial);
+        student.Matricula = newMatricula;
+        dbContext.AlumnoMatriculasHistorial.Add(historyEntry);
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        logger.LogInformation("Student matricula changed from '{Old}' to '{New}' by user '{User}'", mActual, mNueva, usuario);
+        logger.LogInformation("Student matricula changed from '{Old}' to '{New}' by user '{User}'", currentMatricula, newMatricula, usuario);
 
-        return ToDTO(alumno, mActual);
+        return ToDTO(student, currentMatricula);
     }
 
     /// <summary>
@@ -409,7 +409,7 @@ public sealed class AlumnosService(
             return ToDTO(existing, null);
         }
 
-        var nuevo = new Alumno
+        var newStudent = new Alumno
         {
             Matricula = m,
             NombreCompleto = req.NombreCompleto.Trim().ToUpper(),
@@ -425,28 +425,28 @@ public sealed class AlumnosService(
             CreatedAt = DateTimeOffset.UtcNow
         };
 
-        dbContext.Alumnos.Add(nuevo);
+        dbContext.Alumnos.Add(newStudent);
         await dbContext.SaveChangesAsync(cancellationToken);
         logger.LogInformation("New student '{Matricula}' registered by '{User}'", m, usuario);
 
-        return ToDTO(nuevo, null);
+        return ToDTO(newStudent, null);
     }
 
-    private static AlumnoDTO ToDTO(Alumno a, string? matriculaPrevia)
+    private static AlumnoDTO ToDTO(Alumno student, string? previousMatricula)
     {
         return new AlumnoDTO(
-            Matricula: a.Matricula,
-            NombreCompleto: a.NombreCompleto,
-            Carrera: a.Carrera,
-            Semestre: a.Semestre,
-            Turno: a.Turno,
-            Estatus: a.Estatus,
-            NumeroFicha: a.NumeroFicha,
-            TieneBeca: a.TieneBeca,
-            PorcentajeBeca: a.PorcentajeBeca,
-            FechaRegistro: a.CreatedAt,
-            MatriculaPrevia: matriculaPrevia,
-            CuentaA: a.CuentaA,
-            Sexo: a.Sexo);
+            Matricula: student.Matricula,
+            NombreCompleto: student.NombreCompleto,
+            Carrera: student.Carrera,
+            Semestre: student.Semestre,
+            Turno: student.Turno,
+            Estatus: student.Estatus,
+            NumeroFicha: student.NumeroFicha,
+            TieneBeca: student.TieneBeca,
+            PorcentajeBeca: student.PorcentajeBeca,
+            FechaRegistro: student.CreatedAt,
+            MatriculaPrevia: previousMatricula,
+            CuentaA: student.CuentaA,
+            Sexo: student.Sexo);
     }
 }

@@ -269,24 +269,24 @@ public sealed class RecibosService(
 
         if (!string.IsNullOrWhiteSpace(filters.Search))
         {
-            var pattern = filters.Search.Trim().ToLower();
+            var searchPattern = filters.Search.Trim().ToLower();
             query = query.Where(r =>
-                r.AlumnoMatricula.ToLower().Contains(pattern) ||
-                r.AlumnoNombre.ToLower().Contains(pattern) ||
-                r.FolioAdministrativo.ToLower().Contains(pattern) ||
-                r.NumeroRecibo.ToString().Contains(pattern));
+                r.AlumnoMatricula.ToLower().Contains(searchPattern) ||
+                r.AlumnoNombre.ToLower().Contains(searchPattern) ||
+                r.FolioAdministrativo.ToLower().Contains(searchPattern) ||
+                r.NumeroRecibo.ToString().Contains(searchPattern));
         }
 
         if (!string.IsNullOrWhiteSpace(filters.Estado))
         {
-            var estado = filters.Estado.Trim();
-            query = query.Where(r => r.Estado == estado);
+            var status = filters.Estado.Trim();
+            query = query.Where(r => r.Estado == status);
         }
 
         if (!string.IsNullOrWhiteSpace(filters.MetodoPago))
         {
-            var metodo = filters.MetodoPago.Trim().ToUpperInvariant();
-            query = query.Where(r => r.MetodoPago == metodo);
+            var paymentMethod = filters.MetodoPago.Trim().ToUpperInvariant();
+            query = query.Where(r => r.MetodoPago == paymentMethod);
         }
 
         if (filters.FechaInicio.HasValue)
@@ -326,7 +326,7 @@ public sealed class RecibosService(
     /// </summary>
     public async Task<CorteTurnoResponseDTO> GetCorteTurnoAsync(
         DateOnly? fecha,
-        string? cajeroUsuario,
+        string? cashierUser,
         CancellationToken cancellationToken = default)
     {
         var targetDate = fecha ?? DateOnly.FromDateTime(DateTime.UtcNow);
@@ -337,32 +337,32 @@ public sealed class RecibosService(
             .AsNoTracking()
             .Where(r => r.FechaOperacion >= startOfDay && r.FechaOperacion <= endOfDay);
 
-        if (!string.IsNullOrWhiteSpace(cajeroUsuario))
+        if (!string.IsNullOrWhiteSpace(cashierUser))
         {
-            query = query.Where(r => r.CajeroUsuario == cajeroUsuario);
+            query = query.Where(r => r.CajeroUsuario == cashierUser);
         }
 
-        var recibos = await query.ToListAsync(cancellationToken);
+        var receipts = await query.ToListAsync(cancellationToken);
 
-        var totalEmitidos = recibos.Count;
-        var cancelados = recibos.Where(r => r.Estado == "CANCELADO").ToList();
-        var activos = recibos.Where(r => r.Estado != "CANCELADO").ToList();
+        var totalIssued = receipts.Count;
+        var cancelled = receipts.Where(r => r.Estado == "CANCELADO").ToList();
+        var active = receipts.Where(r => r.Estado != "CANCELADO").ToList();
 
-        var efectivo = activos.Where(r => r.MetodoPago == "EFECTIVO").Sum(r => r.Total);
-        var banco = activos.Where(r => r.MetodoPago != "EFECTIVO").Sum(r => r.Total);
-        var netos = efectivo + banco;
-        var totalCancelado = cancelados.Sum(r => r.Total);
+        var cashTotal = active.Where(r => r.MetodoPago == "EFECTIVO").Sum(r => r.Total);
+        var bankTotal = active.Where(r => r.MetodoPago != "EFECTIVO").Sum(r => r.Total);
+        var netIncome = cashTotal + bankTotal;
+        var cancelledTotal = cancelled.Sum(r => r.Total);
 
         return new CorteTurnoResponseDTO(
             Fecha: targetDate,
-            CajeroUsuario: cajeroUsuario,
-            TotalEmitidos: totalEmitidos,
-            TotalActivos: activos.Count,
-            TotalCancelados: cancelados.Count,
-            TotalCobradoEfectivo: efectivo,
-            TotalCobradoBanco: banco,
-            TotalIngresosNetos: netos,
-            TotalCanceladoImporte: totalCancelado,
+            CajeroUsuario: cashierUser,
+            TotalEmitidos: totalIssued,
+            TotalActivos: active.Count,
+            TotalCancelados: cancelled.Count,
+            TotalCobradoEfectivo: cashTotal,
+            TotalCobradoBanco: bankTotal,
+            TotalIngresosNetos: netIncome,
+            TotalCanceladoImporte: cancelledTotal,
             GeneradoEn: DateTimeOffset.UtcNow
         );
     }
@@ -526,7 +526,7 @@ public sealed class RecibosService(
             NumeroFolio = next,
             Serie = "A",
             FechaCreacion = DateTimeOffset.UtcNow,
-            Observaciones = $"Recibo emitido automáticamente {DateTimeOffset.UtcNow:yyyy-MM-dd HH:mm:ss}"
+            Observaciones = $"Receipt automatically issued {DateTimeOffset.UtcNow:yyyy-MM-dd HH:mm:ss}"
         });
 
         return next;

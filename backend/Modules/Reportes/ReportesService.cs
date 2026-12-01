@@ -9,8 +9,7 @@ namespace TecNM.Api.Modules.Reportes;
 /// of financial policies, debtor rosters, income statements, and official cash receipts.
 /// </summary>
 public sealed class ReportesService(
-    TecNMDbContext dbContext,
-    ILogger<ReportesService> logger)
+    TecNMDbContext dbContext)
 {
     /// <summary>
     /// Exports Revenue Policy (Póliza de Ingresos) in either Accounting Account summary or Movement Detail mode.
@@ -19,50 +18,50 @@ public sealed class ReportesService(
         ReportePolizaFilterDTO filter,
         CancellationToken cancellationToken = default)
     {
-        var fechaInicio = ParseDate(filter.FechaInicio) ?? DateTimeOffset.UtcNow.AddDays(-30);
-        var fechaFin = ParseDate(filter.FechaFin, isEndOfDay: true) ?? DateTimeOffset.UtcNow;
+        var startDate = ParseDate(filter.FechaInicio) ?? DateTimeOffset.UtcNow.AddDays(-30);
+        var endDate = ParseDate(filter.FechaFin, isEndOfDay: true) ?? DateTimeOffset.UtcNow;
 
         var query = dbContext.DetallesRecibo
             .AsNoTracking()
             .Include(d => d.Recibo)
             .Include(d => d.Concepto)
             .Where(d => d.Recibo != null &&
-                        d.Recibo.FechaOperacion >= fechaInicio &&
-                        d.Recibo.FechaOperacion <= fechaFin &&
+                        d.Recibo.FechaOperacion >= startDate &&
+                        d.Recibo.FechaOperacion <= endDate &&
                         d.Recibo.Estado != "CANCELADO");
 
         if (!string.IsNullOrWhiteSpace(filter.FormaPago))
         {
-            var fp = filter.FormaPago.Trim().ToUpperInvariant();
-            query = query.Where(d => d.Recibo!.MetodoPago.ToUpper().Contains(fp));
+            var paymentFilter = filter.FormaPago.Trim().ToUpperInvariant();
+            query = query.Where(d => d.Recibo!.MetodoPago.ToUpper().Contains(paymentFilter));
         }
 
         if (!string.IsNullOrWhiteSpace(filter.CuentaContable))
         {
-            var cta = filter.CuentaContable.Trim();
-            query = query.Where(d => d.Concepto != null && d.Concepto.Clave.Contains(cta));
+            var accountFilter = filter.CuentaContable.Trim();
+            query = query.Where(d => d.Concepto != null && d.Concepto.Clave.Contains(accountFilter));
         }
 
-        var detalles = await query.ToListAsync(cancellationToken);
+        var lineItems = await query.ToListAsync(cancellationToken);
 
-        var totalCaja = detalles
+        var cashTotal = lineItems
             .Where(d => d.Recibo != null && d.Recibo.MetodoPago.ToUpper().Contains("EFECTIVO"))
             .Sum(d => d.ImporteTotal);
 
-        var totalBanco = detalles
+        var bankTotal = lineItems
             .Where(d => d.Recibo != null && !d.Recibo.MetodoPago.ToUpper().Contains("EFECTIVO"))
             .Sum(d => d.ImporteTotal);
 
-        var totalGeneral = detalles.Sum(d => d.ImporteTotal);
+        var grandTotal = lineItems.Sum(d => d.ImporteTotal);
 
         ReportDocumentData docData;
-        var periodoStr = $"Del {fechaInicio:yyyy-MM-dd} al {fechaFin:yyyy-MM-dd}";
+        var periodLabel = $"Del {startDate:yyyy-MM-dd} al {endDate:yyyy-MM-dd}";
 
         if (filter.Modo?.ToLowerInvariant() == "detalle")
         {
-            // MODO DETALLE DE MOVIMIENTOS
+            // MOVEMENT DETAIL MODE
             var headers = new List<string> { "FOLIO", "FECHA", "MATRICULA", "ALUMNO", "CONCEPTO", "METODO", "IMPORTE" };
-            var rows = detalles
+            var rows = lineItems
                 .OrderBy(d => d.Recibo?.NumeroRecibo)
                 .Select(d => new List<string>
                 {
@@ -78,7 +77,7 @@ public sealed class ReportesService(
 
             docData = new ReportDocumentData(
                 Title: "Poliza de Ingresos Propios - Detalle de Movimientos",
-                Subtitle: periodoStr,
+                Subtitle: periodLabel,
                 Metadata: new List<string>
                 {
                     $"Filtro Forma de Pago: {filter.FormaPago ?? "TODAS"}",
@@ -89,47 +88,47 @@ public sealed class ReportesService(
                 Rows: rows,
                 Totals: new List<(string Label, string Value)>
                 {
-                    ("TOTAL COBRO EN CAJA (EFECTIVO)", $"${totalCaja:N2} MXN"),
-                    ("TOTAL DEPOSITO BANCARIO", $"${totalBanco:N2} MXN"),
-                    ("TOTAL POLIZA DE INGRESOS", $"${totalGeneral:N2} MXN")
+                    ("TOTAL COBRO EN CAJA (EFECTIVO)", $"${cashTotal:N2} MXN"),
+                    ("TOTAL DEPOSITO BANCARIO", $"${bankTotal:N2} MXN"),
+                    ("TOTAL POLIZA DE INGRESOS", $"${grandTotal:N2} MXN")
                 }
             );
         }
         else
         {
-            // MODO RESUMEN POR CUENTAS CONTABLES
-            var grouped = detalles
+            // ACCOUNTING ACCOUNT SUMMARY MODE
+            var grouped = lineItems
                 .GroupBy(d => new
                 {
-                    Cuenta = d.Concepto != null && !string.IsNullOrWhiteSpace(d.Concepto.Clave) ? d.Concepto.Clave : "5200-001-002",
-                    d.Descripcion
+                    AccountCode = d.Concepto != null && !string.IsNullOrWhiteSpace(d.Concepto.Clave) ? d.Concepto.Clave : "5200-001-002",
+                    Description = d.Descripcion
                 })
                 .Select(g => new
                 {
-                    g.Key.Cuenta,
-                    g.Key.Descripcion,
-                    Movimientos = g.Count(),
+                    g.Key.AccountCode,
+                    g.Key.Description,
+                    MovementCount = g.Count(),
                     Total = g.Sum(x => x.ImporteTotal)
                 })
-                .OrderBy(g => g.Cuenta)
-                .ThenBy(g => g.Descripcion)
+                .OrderBy(g => g.AccountCode)
+                .ThenBy(g => g.Description)
                 .ToList();
 
             var headers = new List<string> { "CUENTA CONTABLE", "CONCEPTO DE INGRESO", "MOVIMIENTOS", "IMPORTE TOTAL" };
             var rows = grouped.Select(g => new List<string>
             {
-                g.Cuenta,
-                Truncate(g.Descripcion, 45),
-                g.Movimientos.ToString(),
+                g.AccountCode,
+                Truncate(g.Description, 45),
+                g.MovementCount.ToString(),
                 $"${g.Total:N2}"
             }).ToList();
 
             docData = new ReportDocumentData(
                 Title: "Poliza Unica de Ingresos Propios - Resumen Contable",
-                Subtitle: periodoStr,
+                Subtitle: periodLabel,
                 Metadata: new List<string>
                 {
-                    $"Criterio de Periodo: {periodoStr}",
+                    $"Criterio de Periodo: {periodLabel}",
                     $"Cuentas Registradas: {rows.Count}",
                     $"Forma de Pago: {filter.FormaPago ?? "TODAS"}"
                 },
@@ -137,9 +136,9 @@ public sealed class ReportesService(
                 Rows: rows,
                 Totals: new List<(string Label, string Value)>
                 {
-                    ("TOTAL COBRO EN CAJA (EFECTIVO)", $"${totalCaja:N2} MXN"),
-                    ("TOTAL DEPOSITO BANCARIO", $"${totalBanco:N2} MXN"),
-                    ("TOTAL POLIZA DE INGRESOS", $"${totalGeneral:N2} MXN")
+                    ("TOTAL COBRO EN CAJA (EFECTIVO)", $"${cashTotal:N2} MXN"),
+                    ("TOTAL DEPOSITO BANCARIO", $"${bankTotal:N2} MXN"),
+                    ("TOTAL POLIZA DE INGRESOS", $"${grandTotal:N2} MXN")
                 }
             );
         }
@@ -175,18 +174,18 @@ public sealed class ReportesService(
             query = query.Where(a => a.Alumno != null && a.Alumno.Estatus == "Inscrito");
         }
 
-        if (!string.IsNullOrWhiteSpace(filter.FechaCorte) && DateOnly.TryParse(filter.FechaCorte, out var fechaCorte))
+        if (!string.IsNullOrWhiteSpace(filter.FechaCorte) && DateOnly.TryParse(filter.FechaCorte, out var cutoffDate))
         {
-            query = query.Where(a => a.FechaLimite == null || a.FechaLimite <= fechaCorte);
+            query = query.Where(a => a.FechaLimite == null || a.FechaLimite <= cutoffDate);
         }
 
-        var adeudos = await query
+        var debts = await query
             .OrderBy(a => a.Matricula)
             .Take(1000)
             .ToListAsync(cancellationToken);
 
         var headers = new List<string> { "MATRICULA", "ALUMNO", "CARRERA", "SEM", "CONCEPTO ADEUDO", "SALDO PENDIENTE", "ESTADO" };
-        var rows = adeudos.Select(a => new List<string>
+        var rows = debts.Select(a => new List<string>
         {
             a.Matricula,
             Truncate(a.Alumno?.NombreCompleto ?? "ALUMNO SIN ASIGNAR", 26),
@@ -197,22 +196,22 @@ public sealed class ReportesService(
             a.Estado
         }).ToList();
 
-        var totalDeuda = adeudos.Sum(a => a.SaldoPendiente);
+        var totalDebt = debts.Sum(a => a.SaldoPendiente);
 
         var docData = new ReportDocumentData(
             Title: "Reporte Institucional de Deudores y Cartera Vencida",
             Subtitle: $"Periodo: {filter.Periodo ?? "Vigente"}  |  Fecha de Corte: {filter.FechaCorte ?? DateTime.Now.ToString("yyyy-MM-dd")}",
             Metadata: new List<string>
             {
-                $"Total Alumnos con Adeudo: {adeudos.Select(a => a.Matricula).Distinct().Count()}",
-                $"Total Partidas Vencidas: {adeudos.Count}",
+                $"Total Alumnos con Adeudo: {debts.Select(a => a.Matricula).Distinct().Count()}",
+                $"Total Partidas Vencidas: {debts.Count}",
                 $"Filtro Solo Inscritos: {(filter.SoloInscritos ? "SI" : "NO")}"
             },
             Headers: headers,
             Rows: rows,
             Totals: new List<(string Label, string Value)>
             {
-                ("TOTAL CARTERA PENDIENTE DE COBRO", $"${totalDeuda:N2} MXN")
+                ("TOTAL CARTERA PENDIENTE DE COBRO", $"${totalDebt:N2} MXN")
             }
         );
 
@@ -226,14 +225,14 @@ public sealed class ReportesService(
         ReporteIngresosFilterDTO filter,
         CancellationToken cancellationToken = default)
     {
-        var fechaInicio = ParseDate(filter.FechaInicio) ?? DateTimeOffset.UtcNow.AddDays(-7);
-        var fechaFin = ParseDate(filter.FechaFin, isEndOfDay: true) ?? DateTimeOffset.UtcNow;
+        var startDate = ParseDate(filter.FechaInicio) ?? DateTimeOffset.UtcNow.AddDays(-7);
+        var endDate = ParseDate(filter.FechaFin, isEndOfDay: true) ?? DateTimeOffset.UtcNow;
 
         var query = dbContext.Recibos
             .AsNoTracking()
             .Include(r => r.Detalles)
-            .Where(r => r.FechaOperacion >= fechaInicio &&
-                        r.FechaOperacion <= fechaFin &&
+            .Where(r => r.FechaOperacion >= startDate &&
+                        r.FechaOperacion <= endDate &&
                         r.Estado != "CANCELADO");
 
         if (!string.IsNullOrWhiteSpace(filter.Cajero))
@@ -241,13 +240,13 @@ public sealed class ReportesService(
             query = query.Where(r => r.CajeroUsuario.Contains(filter.Cajero));
         }
 
-        var recibos = await query
+        var receipts = await query
             .OrderBy(r => r.NumeroRecibo)
             .Take(1000)
             .ToListAsync(cancellationToken);
 
         var headers = new List<string> { "FOLIO", "FECHA", "MATRICULA", "ALUMNO", "METODO", "CAJERO", "TOTAL" };
-        var rows = recibos.Select(r => new List<string>
+        var rows = receipts.Select(r => new List<string>
         {
             r.NumeroRecibo.ToString(),
             r.FechaOperacion.ToString("yyyy-MM-dd HH:mm"),
@@ -258,21 +257,21 @@ public sealed class ReportesService(
             $"${r.Total:N2}"
         }).ToList();
 
-        var totalRecaudado = recibos.Sum(r => r.Total);
+        var totalCollected = receipts.Sum(r => r.Total);
 
         var docData = new ReportDocumentData(
             Title: "Reporte Concentrado de Ingresos en Caja",
-            Subtitle: $"Del {fechaInicio:yyyy-MM-dd} al {fechaFin:yyyy-MM-dd}",
+            Subtitle: $"Del {startDate:yyyy-MM-dd} al {endDate:yyyy-MM-dd}",
             Metadata: new List<string>
             {
-                $"Total de Recibos Emitidos: {recibos.Count}",
+                $"Total de Recibos Emitidos: {receipts.Count}",
                 $"Cajero: {filter.Cajero ?? "TODOS"}"
             },
             Headers: headers,
             Rows: rows,
             Totals: new List<(string Label, string Value)>
             {
-                ("TOTAL GENERAL DE INGRESOS", $"${totalRecaudado:N2} MXN")
+                ("TOTAL GENERAL DE INGRESOS", $"${totalCollected:N2} MXN")
             }
         );
 
@@ -283,22 +282,22 @@ public sealed class ReportesService(
     /// Exports Official Cash Receipt (Recibo Oficial) in PDF, CSV, or Word format.
     /// </summary>
     public async Task<ExportResultDTO> ExportarReciboAsync(
-        long numeroRecibo,
-        string formato = ReportExportFormat.Pdf,
+        long receiptNumber,
+        string format = ReportExportFormat.Pdf,
         CancellationToken cancellationToken = default)
     {
-        var recibo = await dbContext.Recibos
+        var receipt = await dbContext.Recibos
             .AsNoTracking()
             .Include(r => r.Detalles)
-            .FirstOrDefaultAsync(r => r.NumeroRecibo == numeroRecibo, cancellationToken);
+            .FirstOrDefaultAsync(r => r.NumeroRecibo == receiptNumber, cancellationToken);
 
-        if (recibo == null)
+        if (receipt == null)
         {
-            throw new KeyNotFoundException($"El recibo #{numeroRecibo} no fue encontrado.");
+            throw new KeyNotFoundException($"El recibo #{receiptNumber} no fue encontrado.");
         }
 
         var headers = new List<string> { "CANT.", "DESCRIPCION DEL CONCEPTO", "CUOTA UNITARIA", "DESCUENTO", "IMPORTE" };
-        var rows = recibo.Detalles.Select(d => new List<string>
+        var rows = receipt.Detalles.Select(d => new List<string>
         {
             d.Cantidad.ToString(),
             Truncate(d.Descripcion, 45),
@@ -308,29 +307,32 @@ public sealed class ReportesService(
         }).ToList();
 
         var docData = new ReportDocumentData(
-            Title: $"RECIBO OFICIAL DE COBRO #{recibo.NumeroRecibo}",
-            Subtitle: $"Fecha: {recibo.FechaOperacion:yyyy-MM-dd HH:mm:ss}  |  Estado: {recibo.Estado}",
+            Title: $"RECIBO OFICIAL DE COBRO #{receipt.NumeroRecibo}",
+            Subtitle: $"Fecha: {receipt.FechaOperacion:yyyy-MM-dd HH:mm:ss}  |  Estado: {receipt.Estado}",
             Metadata: new List<string>
             {
-                $"Matrícula: {recibo.AlumnoMatricula}  |  Estudiante: {recibo.AlumnoNombre}",
-                $"Carrera: {recibo.AlumnoCarrera}  |  Semestre: {recibo.AlumnoSemestre}  |  Turno: {recibo.AlumnoTurno}",
-                $"Método de Pago: {recibo.MetodoPago}  |  Cajero: {recibo.CajeroNombre} ({recibo.CajeroUsuario})"
+                $"Matrícula: {receipt.AlumnoMatricula}  |  Estudiante: {receipt.AlumnoNombre}",
+                $"Carrera: {receipt.AlumnoCarrera}  |  Semestre: {receipt.AlumnoSemestre}  |  Turno: {receipt.AlumnoTurno}",
+                $"Método de Pago: {receipt.MetodoPago}  |  Cajero: {receipt.CajeroNombre} ({receipt.CajeroUsuario})"
             },
             Headers: headers,
             Rows: rows,
             Totals: new List<(string Label, string Value)>
             {
-                ("SUBTOTAL", $"${recibo.Subtotal:N2} MXN"),
-                ("DESCUENTO / BECA", $"${recibo.DescuentoTotal:N2} MXN"),
-                ("TOTAL COBRADO", $"${recibo.Total:N2} MXN")
+                ("SUBTOTAL", $"${receipt.Subtotal:N2} MXN"),
+                ("DESCUENTO / BECA", $"${receipt.DescuentoTotal:N2} MXN"),
+                ("TOTAL COBRADO", $"${receipt.Total:N2} MXN")
             },
-            ElaboradoPor: recibo.CajeroNombre,
+            ElaboradoPor: receipt.CajeroNombre,
             RevisadoPor: "Jefe de Recursos Financieros"
         );
 
-        return GenerateFileResult(docData, formato, $"Recibo_{recibo.NumeroRecibo}");
+        return GenerateFileResult(docData, format, $"Recibo_{receipt.NumeroRecibo}");
     }
 
+    /// <summary>
+    /// Generates the final export file result by delegating to the appropriate format exporter.
+    /// </summary>
     private static ExportResultDTO GenerateFileResult(ReportDocumentData data, string format, string baseFileName)
     {
         var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
@@ -355,6 +357,9 @@ public sealed class ReportesService(
         };
     }
 
+    /// <summary>
+    /// Parses a date string into a <see cref="DateTimeOffset"/>, optionally set to end-of-day.
+    /// </summary>
     private static DateTimeOffset? ParseDate(string? dateStr, bool isEndOfDay = false)
     {
         if (string.IsNullOrWhiteSpace(dateStr)) return null;
@@ -369,6 +374,9 @@ public sealed class ReportesService(
         return null;
     }
 
+    /// <summary>
+    /// Truncates a string to the specified maximum length, appending ellipsis if needed.
+    /// </summary>
     private static string Truncate(string val, int maxLen)
     {
         if (string.IsNullOrEmpty(val)) return string.Empty;

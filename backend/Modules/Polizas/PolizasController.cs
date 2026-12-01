@@ -22,8 +22,8 @@ public sealed class PolizasController(PolizasService polizasService) : Controlle
         [FromQuery] string? fecha,
         CancellationToken cancellationToken)
     {
-        var resumen = await polizasService.GetPolizaDiariaResumenAsync(fecha, cancellationToken);
-        return Ok(resumen);
+        var summary = await polizasService.GetPolizaDiariaResumenAsync(fecha, cancellationToken);
+        return Ok(summary);
     }
 
     /// <summary>
@@ -38,8 +38,8 @@ public sealed class PolizasController(PolizasService polizasService) : Controlle
         [FromQuery] string? cuenta,
         CancellationToken cancellationToken)
     {
-        var resultado = await polizasService.GetPolizaPeriodoResumenAsync(inicio, fin, cuenta, cancellationToken);
-        return Ok(resultado);
+        var result = await polizasService.GetPolizaPeriodoResumenAsync(inicio, fin, cuenta, cancellationToken);
+        return Ok(result);
     }
 
     /// <summary>
@@ -57,8 +57,8 @@ public sealed class PolizasController(PolizasService polizasService) : Controlle
         [FromQuery] string? q,
         CancellationToken cancellationToken)
     {
-        var reporte = await polizasService.GetMovimientosPolizaDetalladoAsync(inicio, fin, metodoPago, q, cancellationToken);
-        return Ok(reporte);
+        var report = await polizasService.GetMovimientosPolizaDetalladoAsync(inicio, fin, metodoPago, q, cancellationToken);
+        return Ok(report);
     }
 
     /// <summary>
@@ -71,7 +71,7 @@ public sealed class PolizasController(PolizasService polizasService) : Controlle
         CancellationToken cancellationToken)
     {
         var user = User.FindFirst("name")?.Value ?? User.Identity?.Name ?? "cajero1";
-        var resultado = await polizasService.CerrarPolizaDiariaAsync(request, user, cancellationToken);
-        return Ok(resultado);
+        var result = await polizasService.CerrarPolizaDiariaAsync(request, user, cancellationToken);
+        return Ok(result);
     }
 }

@@ -26,7 +26,7 @@ public sealed record ReportePolizaFilterDTO(
     string? FechaFin,
     string? FormaPago,
     string? CuentaContable,
-    string? Modo = "cuentas", // "cuentas" (resumen contable) o "detalle" (movimientos)
+    string? Modo = "cuentas", // "cuentas" (accounting summary) or "detalle" (movement detail)
     string Formato = ReportExportFormat.Pdf);
 
 /// <summary>

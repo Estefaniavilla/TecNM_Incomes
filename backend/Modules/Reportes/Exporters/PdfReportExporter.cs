@@ -11,17 +11,20 @@ public static class PdfReportExporter
 {
     private const int RowsPerPage = 38;
 
+    /// <summary>
+    /// Builds a complete multi-page PDF document from the given report data.
+    /// </summary>
     public static byte[] BuildPdf(ReportDocumentData data)
     {
         // 1. Divide rows into pages
         var totalRows = data.Rows.Count;
-        var pagesCount = Math.Max(1, (int)Math.Ceiling((double)totalRows / RowsPerPage));
+        var pageCount = Math.Max(1, (int)Math.Ceiling((double)totalRows / RowsPerPage));
         var pageStreams = new List<string>();
 
-        for (int pageIndex = 0; pageIndex < pagesCount; pageIndex++)
+        for (int pageIndex = 0; pageIndex < pageCount; pageIndex++)
         {
             var isFirstPage = pageIndex == 0;
-            var isLastPage = pageIndex == pagesCount - 1;
+            var isLastPage = pageIndex == pageCount - 1;
             var rowsChunk = data.Rows.Skip(pageIndex * RowsPerPage).Take(RowsPerPage).ToList();
 
             var content = new StringBuilder();
@@ -47,13 +50,13 @@ public static class PdfReportExporter
                 content.AppendLine($"({EscapePdf(data.Subtitle)}) Tj");
             }
 
-            // Page stamp top right
+            // Page stamp (top right)
             content.AppendLine("/F1 7.5 Tf");
             content.AppendLine($"350 0 Td");
-            content.AppendLine($"(Pagina {pageIndex + 1} de {pagesCount}  |  {DateTime.Now:yyyy-MM-dd HH:mm}) Tj");
-            content.AppendLine($"-350 0 Td"); // Reset x
+            content.AppendLine($"(Pagina {pageIndex + 1} de {pageCount}  |  {DateTime.Now:yyyy-MM-dd HH:mm}) Tj");
+            content.AppendLine($"-350 0 Td"); // Reset x position
 
-            // Metadata on first page
+            // Metadata on first page only
             if (isFirstPage && data.Metadata.Count > 0)
             {
                 content.AppendLine("/F1 8 Tf");
@@ -69,7 +72,7 @@ public static class PdfReportExporter
             content.AppendLine("0 -12 Td");
             content.AppendLine($"({new string('-', 120)}) Tj");
 
-            // Table Headers
+            // Table headers
             content.AppendLine("/F2 7.5 Tf");
             content.AppendLine("0 -12 Td");
             var headerLine = FormatTableRow(data.Headers, data.Headers);
@@ -108,14 +111,14 @@ public static class PdfReportExporter
                     }
                 }
 
-                // Signatures
-                var elaboro = data.ElaboradoPor ?? "Cajero en Turno";
-                var reviso = data.RevisadoPor ?? "Jefe de Recursos Financieros";
+                // Signature block
+                var preparedBy = data.ElaboradoPor ?? "Cajero en Turno";
+                var reviewedBy = data.RevisadoPor ?? "Jefe de Recursos Financieros";
                 content.AppendLine("0 -25 Td");
                 content.AppendLine("/F1 7.5 Tf");
                 content.AppendLine($"({EscapePdf(new string('_', 30)),-50}     {EscapePdf(new string('_', 30))}) Tj");
                 content.AppendLine("0 -10 Td");
-                content.AppendLine($"({EscapePdf(elaboro),-50}     {EscapePdf(reviso)}) Tj");
+                content.AppendLine($"({EscapePdf(preparedBy),-50}     {EscapePdf(reviewedBy)}) Tj");
                 content.AppendLine("0 -8 Td");
                 content.AppendLine($"(ELABORO{"",-43}     REVISO Y AUTORIZO) Tj");
             }
@@ -127,6 +130,9 @@ public static class PdfReportExporter
         return AssemblePdfDocument(pageStreams);
     }
 
+    /// <summary>
+    /// Formats a single table row with column-aligned spacing based on header count.
+    /// </summary>
     private static string FormatTableRow(List<string> row, List<string> headers)
     {
         // Allocate space based on number of columns
@@ -151,9 +157,11 @@ public static class PdfReportExporter
         return string.Join(" ", parts);
     }
 
+    /// <summary>
+    /// Assembles the final PDF 1.4 binary from a list of per-page content streams.
+    /// </summary>
     private static byte[] AssemblePdfDocument(List<string> pageStreams)
     {
-        var objects = new List<string>();
         var objByteOffsets = new List<int>();
         var pdf = new MemoryStream();
 
@@ -173,7 +181,7 @@ public static class PdfReportExporter
         objByteOffsets.Add((int)pdf.Position);
         WriteString($"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
 
-        // Obj 2: Pages (filled with Kids)
+        // Obj 2: Pages (populated with Kids references)
         var kids = new StringBuilder();
         for (int p = 0; p < numPages; p++)
         {
@@ -192,7 +200,7 @@ public static class PdfReportExporter
         objByteOffsets.Add((int)pdf.Position);
         WriteString($"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n");
 
-        // Page and Stream objects
+        // Page and content stream objects
         for (int p = 0; p < numPages; p++)
         {
             int pageObjNum = firstPageObjNum + (p * 2);
@@ -200,18 +208,18 @@ public static class PdfReportExporter
             var streamContent = pageStreams[p];
             var streamBytes = Encoding.Latin1.GetBytes(streamContent);
 
-            // Page obj
+            // Page object
             objByteOffsets.Add((int)pdf.Position);
             WriteString($"{pageObjNum} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {streamObjNum} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>\nendobj\n");
 
-            // Content Stream obj
+            // Content stream object
             objByteOffsets.Add((int)pdf.Position);
             WriteString($"{streamObjNum} 0 obj\n<< /Length {streamBytes.Length} >>\nstream\n");
             pdf.Write(streamBytes, 0, streamBytes.Length);
             WriteString("\nendstream\nendobj\n");
         }
 
-        // Cross-Reference Table
+        // Cross-reference table
         int xrefStart = (int)pdf.Position;
         int totalObjects = 4 + (numPages * 2);
         WriteString($"xref\n0 {totalObjects + 1}\n");
@@ -227,11 +235,17 @@ public static class PdfReportExporter
         return pdf.ToArray();
     }
 
+    /// <summary>
+    /// Escapes special PDF string characters (backslash, parentheses).
+    /// </summary>
     private static string EscapePdf(string text)
     {
         return text.Replace("\\", "\\\\").Replace("(", "\\(").Replace(")", "\\)");
     }
 
+    /// <summary>
+    /// Escapes and pads a PDF string to a fixed width for column alignment.
+    /// </summary>
     private static string EscapePdf(string text, int pad)
     {
         var sanitized = Sanitize(text);
@@ -242,6 +256,9 @@ public static class PdfReportExporter
         return pad < 0 ? sanitized.PadRight(-pad) : sanitized.PadLeft(pad);
     }
 
+    /// <summary>
+    /// Strips diacritics and non-ASCII characters from text for safe PDF rendering.
+    /// </summary>
     private static string Sanitize(string? text)
     {
         if (string.IsNullOrEmpty(text)) return string.Empty;

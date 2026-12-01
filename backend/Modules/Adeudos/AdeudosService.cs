@@ -19,7 +19,7 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
         bool soloVencidos,
         CancellationToken cancellationToken)
     {
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var query = dbContext.Adeudos
             .AsNoTracking()
             .Include(a => a.Alumno)
@@ -28,29 +28,29 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
 
         if (!string.IsNullOrWhiteSpace(matricula))
         {
-            var mat = matricula.Trim().ToLower();
-            var matriculasEquivalentes = await dbContext.AlumnoMatriculasHistorial
+            var normalizedMatricula = matricula.Trim().ToLower();
+            var equivalentMatriculas = await dbContext.AlumnoMatriculasHistorial
                 .AsNoTracking()
-                .Where(h => h.MatriculaPrevia.ToLower().Contains(mat))
+                .Where(h => h.MatriculaPrevia.ToLower().Contains(normalizedMatricula))
                 .Select(h => h.MatriculaAlumno.ToLower())
                 .Distinct()
                 .ToListAsync(cancellationToken);
 
             query = query.Where(a =>
-                a.Matricula.ToLower().Contains(mat)
-                || matriculasEquivalentes.Contains(a.Matricula.ToLower()));
+                a.Matricula.ToLower().Contains(normalizedMatricula)
+                || equivalentMatriculas.Contains(a.Matricula.ToLower()));
         }
 
         if (!string.IsNullOrWhiteSpace(nombre))
         {
-            var nom = nombre.Trim().ToLower();
-            query = query.Where(a => a.Alumno != null && a.Alumno.NombreCompleto.ToLower().Contains(nom));
+            var normalizedName = nombre.Trim().ToLower();
+            query = query.Where(a => a.Alumno != null && a.Alumno.NombreCompleto.ToLower().Contains(normalizedName));
         }
 
         if (!string.IsNullOrWhiteSpace(concepto))
         {
-            var c = concepto.Trim().ToLower();
-            query = query.Where(a => a.ConceptoCobro.ToLower().Contains(c));
+            var normalizedConcept = concepto.Trim().ToLower();
+            query = query.Where(a => a.ConceptoCobro.ToLower().Contains(normalizedConcept));
         }
 
         if (periodoId.HasValue)
@@ -60,14 +60,14 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
 
         if (!string.IsNullOrWhiteSpace(estado))
         {
-            var est = estado.Trim().ToUpper();
-            query = query.Where(a => a.Estado == est);
+            var normalizedStatus = estado.Trim().ToUpper();
+            query = query.Where(a => a.Estado == normalizedStatus);
         }
 
         if (fechaCorte.HasValue)
         {
-            var fc = fechaCorte.Value;
-            query = query.Where(a => a.FechaLimite == null || a.FechaLimite <= fc);
+            var cutoffDate = fechaCorte.Value;
+            query = query.Where(a => a.FechaLimite == null || a.FechaLimite <= cutoffDate);
         }
 
         if (soloVencidos)
@@ -75,7 +75,7 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
             query = query.Where(a =>
                 (a.Estado == "PENDIENTE" || a.Estado == "PARCIAL")
                 && a.FechaLimite != null
-                && a.FechaLimite < hoy);
+                && a.FechaLimite < today);
         }
 
         var rows = await query
@@ -83,7 +83,7 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
             .ThenBy(a => a.Periodo != null ? a.Periodo.Anio : 0)
             .ToListAsync(cancellationToken);
 
-        return rows.Select(a => ToDetalleDto(a, hoy)).ToList();
+        return rows.Select(a => ToDetailDto(a, today)).ToList();
     }
 
     public async Task<List<DeudorFiltroResultadoDTO>> ConsultarDeudoresFechaCorteAsync(
@@ -92,7 +92,7 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
         bool quitarPagados,
         CancellationToken cancellationToken)
     {
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var query = dbContext.Adeudos
             .AsNoTracking()
             .Include(a => a.Alumno)
@@ -101,14 +101,14 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
 
         if (!string.IsNullOrWhiteSpace(concepto))
         {
-            var c = concepto.Trim().ToLower();
-            query = query.Where(a => a.ConceptoCobro.ToLower().Contains(c));
+            var normalizedConcept = concepto.Trim().ToLower();
+            query = query.Where(a => a.ConceptoCobro.ToLower().Contains(normalizedConcept));
         }
 
         if (fechaCorte.HasValue)
         {
-            var fc = fechaCorte.Value;
-            query = query.Where(a => a.FechaLimite == null || a.FechaLimite <= fc);
+            var cutoffDate = fechaCorte.Value;
+            query = query.Where(a => a.FechaLimite == null || a.FechaLimite <= cutoffDate);
         }
 
         if (quitarPagados)
@@ -117,11 +117,11 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
         }
 
         var rows = await query
-            .OrderBy(a => a.FechaLimite ?? hoy)
+            .OrderBy(a => a.FechaLimite ?? today)
             .ThenBy(a => a.Matricula)
             .ToListAsync(cancellationToken);
 
-        return rows.Select(a => ToDeudorFiltroDto(a, hoy)).ToList();
+        return rows.Select(a => ToDebtorFilterDto(a, today)).ToList();
     }
 
     public async Task<List<DeudorFiltroResultadoDTO>> ConsultarDeudoresFechaCuentaAsync(
@@ -129,7 +129,7 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
         string? conceptos,
         CancellationToken cancellationToken)
     {
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var query = dbContext.Adeudos
             .AsNoTracking()
             .Include(a => a.Alumno)
@@ -138,20 +138,20 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
 
         if (fecha.HasValue)
         {
-            var f = fecha.Value;
-            query = query.Where(a => a.FechaLimite == null || a.FechaLimite <= f);
+            var targetDate = fecha.Value;
+            query = query.Where(a => a.FechaLimite == null || a.FechaLimite <= targetDate);
         }
 
         if (!string.IsNullOrWhiteSpace(conceptos))
         {
-            var lista = conceptos
+            var conceptFilters = conceptos
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(x => x.ToLower())
                 .ToList();
 
-            if (lista.Count > 0)
+            if (conceptFilters.Count > 0)
             {
-                query = query.Where(a => lista.Any(c => a.ConceptoCobro.ToLower().Contains(c)));
+                query = query.Where(a => conceptFilters.Any(c => a.ConceptoCobro.ToLower().Contains(c)));
             }
         }
 
@@ -160,7 +160,7 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
             .ThenBy(a => a.Matricula)
             .ToListAsync(cancellationToken);
 
-        return rows.Select(a => ToDeudorFiltroDto(a, hoy)).ToList();
+        return rows.Select(a => ToDebtorFilterDto(a, today)).ToList();
     }
 
     public async Task<List<DeudorFiltroResultadoDTO>> ConsultarDeudoresInscritosAsync(
@@ -168,7 +168,7 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
         DateOnly? fecha,
         CancellationToken cancellationToken)
     {
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var query = dbContext.Adeudos
             .AsNoTracking()
             .Include(a => a.Alumno)
@@ -181,21 +181,21 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
 
         if (!string.IsNullOrWhiteSpace(concepto))
         {
-            var c = concepto.Trim().ToLower();
-            query = query.Where(a => a.ConceptoCobro.ToLower().Contains(c));
+            var normalizedConcept = concepto.Trim().ToLower();
+            query = query.Where(a => a.ConceptoCobro.ToLower().Contains(normalizedConcept));
         }
 
         if (fecha.HasValue)
         {
-            var f = fecha.Value;
-            query = query.Where(a => a.FechaLimite == null || a.FechaLimite <= f);
+            var targetDate = fecha.Value;
+            query = query.Where(a => a.FechaLimite == null || a.FechaLimite <= targetDate);
         }
 
         var rows = await query
             .OrderBy(a => a.Matricula)
             .ToListAsync(cancellationToken);
 
-        return rows.Select(a => ToDeudorFiltroDto(a, hoy)).ToList();
+        return rows.Select(a => ToDebtorFilterDto(a, today)).ToList();
     }
 
     public async Task<ResumenSaldosVencidosDTO> CalcularResumenSaldosVencidosAsync(
@@ -213,19 +213,19 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
             query = query.Where(a => a.IdPeriodo == periodoId.Value);
         }
 
-        var pendientes = await query.ToListAsync(cancellationToken);
+        var pendingDebts = await query.ToListAsync(cancellationToken);
 
-        var vencidos = pendientes.Where(a => a.FechaLimite.HasValue && a.FechaLimite.Value < refDate).ToList();
-        var porVencer = pendientes.Where(a => !a.FechaLimite.HasValue || a.FechaLimite.Value >= refDate).ToList();
+        var overdueDebts = pendingDebts.Where(a => a.FechaLimite.HasValue && a.FechaLimite.Value < refDate).ToList();
+        var upcomingDebts = pendingDebts.Where(a => !a.FechaLimite.HasValue || a.FechaLimite.Value >= refDate).ToList();
 
         return new ResumenSaldosVencidosDTO(
-            TotalAdeudosPendientes: pendientes.Count,
-            TotalVencidos: vencidos.Count,
-            TotalPorVencer: porVencer.Count,
-            MontoOriginalTotal: pendientes.Sum(a => a.MontoOriginal),
-            SaldoPendienteTotal: pendientes.Sum(a => a.SaldoPendiente),
-            SaldoVencidoTotal: vencidos.Sum(a => a.SaldoPendiente),
-            SaldoPorVencerTotal: porVencer.Sum(a => a.SaldoPendiente),
+            TotalAdeudosPendientes: pendingDebts.Count,
+            TotalVencidos: overdueDebts.Count,
+            TotalPorVencer: upcomingDebts.Count,
+            MontoOriginalTotal: pendingDebts.Sum(a => a.MontoOriginal),
+            SaldoPendienteTotal: pendingDebts.Sum(a => a.SaldoPendiente),
+            SaldoVencidoTotal: overdueDebts.Sum(a => a.SaldoPendiente),
+            SaldoPorVencerTotal: upcomingDebts.Sum(a => a.SaldoPendiente),
             FechaReferencia: refDate);
     }
 
@@ -233,12 +233,12 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
         CrearAdeudoRequest request,
         CancellationToken cancellationToken)
     {
-        var matricula = request.Matricula.Trim();
-        var alumno = await dbContext.Alumnos
-            .SingleOrDefaultAsync(a => a.Matricula == matricula, cancellationToken)
-            ?? throw new KeyNotFoundException($"No se encontró el alumno con matrícula {matricula}.");
+        var normalizedMatricula = request.Matricula.Trim();
+        var student = await dbContext.Alumnos
+            .SingleOrDefaultAsync(a => a.Matricula == normalizedMatricula, cancellationToken)
+            ?? throw new KeyNotFoundException($"No se encontró el alumno con matrícula {normalizedMatricula}.");
 
-        var periodo = await dbContext.PeriodosAcademicos
+        var period = await dbContext.PeriodosAcademicos
             .SingleOrDefaultAsync(p => p.IdPeriodo == request.IdPeriodo, cancellationToken)
             ?? throw new KeyNotFoundException($"No se encontró el periodo académico {request.IdPeriodo}.");
 
@@ -249,9 +249,9 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
 
         var entity = new Adeudo
         {
-            Matricula = alumno.Matricula,
+            Matricula = student.Matricula,
             ConceptoCobro = request.ConceptoCobro.Trim().ToUpperInvariant(),
-            IdPeriodo = periodo.IdPeriodo,
+            IdPeriodo = period.IdPeriodo,
             MontoOriginal = request.MontoOriginal,
             SaldoPendiente = request.MontoOriginal,
             FechaLimite = request.FechaLimite,
@@ -262,22 +262,22 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
         dbContext.Adeudos.Add(entity);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
-        var vencido = entity.FechaLimite.HasValue && entity.FechaLimite.Value < hoy;
-        var dias = vencido ? hoy.DayNumber - entity.FechaLimite!.Value.DayNumber : 0;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var isOverdue = entity.FechaLimite.HasValue && entity.FechaLimite.Value < today;
+        var overdueDays = isOverdue ? today.DayNumber - entity.FechaLimite!.Value.DayNumber : 0;
 
         return new AdeudoItemDTO(
             entity.IdAdeudo,
             entity.Matricula,
             entity.ConceptoCobro,
             entity.IdPeriodo,
-            periodo.Codigo,
+            period.Codigo,
             entity.MontoOriginal,
             entity.SaldoPendiente,
             entity.FechaLimite,
             entity.Estado,
-            vencido,
-            dias);
+            isOverdue,
+            overdueDays);
     }
 
     public async Task<AdeudoItemDTO> AbonarAdeudoAsync(
@@ -290,34 +290,34 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
             throw new InvalidOperationException("El monto del abono debe ser mayor a cero.");
         }
 
-        var adeudo = await dbContext.Adeudos
+        var debt = await dbContext.Adeudos
             .Include(a => a.Periodo)
             .SingleOrDefaultAsync(a => a.IdAdeudo == idAdeudo, cancellationToken)
             ?? throw new KeyNotFoundException($"No se encontró el adeudo {idAdeudo}.");
 
-        adeudo.SaldoPendiente = Math.Max(0, adeudo.SaldoPendiente - request.MontoAbono);
-        adeudo.Estado = adeudo.SaldoPendiente <= 0 ? "LIQUIDADO" : "PARCIAL";
+        debt.SaldoPendiente = Math.Max(0, debt.SaldoPendiente - request.MontoAbono);
+        debt.Estado = debt.SaldoPendiente <= 0 ? "LIQUIDADO" : "PARCIAL";
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
-        var vencido = (adeudo.Estado == "PENDIENTE" || adeudo.Estado == "PARCIAL")
-            && adeudo.FechaLimite.HasValue
-            && adeudo.FechaLimite.Value < hoy;
-        var dias = vencido ? hoy.DayNumber - adeudo.FechaLimite!.Value.DayNumber : 0;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var isOverdue = (debt.Estado == "PENDIENTE" || debt.Estado == "PARCIAL")
+            && debt.FechaLimite.HasValue
+            && debt.FechaLimite.Value < today;
+        var overdueDays = isOverdue ? today.DayNumber - debt.FechaLimite!.Value.DayNumber : 0;
 
         return new AdeudoItemDTO(
-            adeudo.IdAdeudo,
-            adeudo.Matricula,
-            adeudo.ConceptoCobro,
-            adeudo.IdPeriodo,
-            adeudo.Periodo?.Codigo ?? "VIGENTE",
-            adeudo.MontoOriginal,
-            adeudo.SaldoPendiente,
-            adeudo.FechaLimite,
-            adeudo.Estado,
-            vencido,
-            dias);
+            debt.IdAdeudo,
+            debt.Matricula,
+            debt.ConceptoCobro,
+            debt.IdPeriodo,
+            debt.Periodo?.Codigo ?? "VIGENTE",
+            debt.MontoOriginal,
+            debt.SaldoPendiente,
+            debt.FechaLimite,
+            debt.Estado,
+            isOverdue,
+            overdueDays);
     }
 
     public async Task<List<BecaDescuentoDTO>> ListarBecasAsync(
@@ -334,8 +334,8 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
 
         if (!string.IsNullOrWhiteSpace(matricula))
         {
-            var mat = matricula.Trim().ToLower();
-            query = query.Where(b => b.Matricula.ToLower().Contains(mat));
+            var normalizedMatricula = matricula.Trim().ToLower();
+            query = query.Where(b => b.Matricula.ToLower().Contains(normalizedMatricula));
         }
 
         if (periodoId.HasValue)
@@ -352,19 +352,19 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
             .OrderByDescending(b => b.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        return rows.Select(ToBecaDto).ToList();
+        return rows.Select(ToScholarshipDto).ToList();
     }
 
     public async Task<AplicarBecaResponse> AplicarBecaAsync(
         AplicarBecaRequest request,
         CancellationToken cancellationToken)
     {
-        var matricula = request.Matricula.Trim();
-        var alumno = await dbContext.Alumnos
-            .SingleOrDefaultAsync(a => a.Matricula == matricula, cancellationToken)
-            ?? throw new KeyNotFoundException($"No se encontró el alumno con matrícula {matricula}.");
+        var normalizedMatricula = request.Matricula.Trim();
+        var student = await dbContext.Alumnos
+            .SingleOrDefaultAsync(a => a.Matricula == normalizedMatricula, cancellationToken)
+            ?? throw new KeyNotFoundException($"No se encontró el alumno con matrícula {normalizedMatricula}.");
 
-        var periodo = await dbContext.PeriodosAcademicos
+        var period = await dbContext.PeriodosAcademicos
             .SingleOrDefaultAsync(p => p.IdPeriodo == request.IdPeriodo, cancellationToken)
             ?? throw new KeyNotFoundException($"No se encontró el periodo académico {request.IdPeriodo}.");
 
@@ -378,10 +378,10 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
             throw new InvalidOperationException("El monto fijo de descuento no puede ser negativo.");
         }
 
-        var beca = new BecaDescuento
+        var scholarship = new BecaDescuento
         {
-            Matricula = alumno.Matricula,
-            IdPeriodo = periodo.IdPeriodo,
+            Matricula = student.Matricula,
+            IdPeriodo = period.IdPeriodo,
             TipoBeca = string.IsNullOrWhiteSpace(request.TipoBeca) ? "ACADEMICA" : request.TipoBeca.Trim().ToUpperInvariant(),
             Porcentaje = request.Porcentaje,
             MontoFijo = request.MontoFijo,
@@ -390,134 +390,134 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
             CreatedAt = DateTimeOffset.UtcNow
         };
 
-        dbContext.BecasDescuentos.Add(beca);
+        dbContext.BecasDescuentos.Add(scholarship);
 
         // Sync student scholarship flags
-        alumno.TieneBeca = true;
-        if (request.Porcentaje > alumno.PorcentajeBeca)
+        student.TieneBeca = true;
+        if (request.Porcentaje > student.PorcentajeBeca)
         {
-            alumno.PorcentajeBeca = request.Porcentaje;
+            student.PorcentajeBeca = request.Porcentaje;
         }
 
-        var adeudosActualizados = 0;
-        var descuentoTotal = 0m;
+        var updatedDebtsCount = 0;
+        var totalDiscount = 0m;
 
         if (request.RecalcularAdeudosPendientes)
         {
-            var adeudosPendientes = await dbContext.Adeudos
-                .Where(a => a.Matricula == alumno.Matricula
-                    && a.IdPeriodo == periodo.IdPeriodo
+            var pendingDebts = await dbContext.Adeudos
+                .Where(a => a.Matricula == student.Matricula
+                    && a.IdPeriodo == period.IdPeriodo
                     && a.SaldoPendiente > 0
                     && (a.Estado == "PENDIENTE" || a.Estado == "PARCIAL"))
                 .ToListAsync(cancellationToken);
 
-            foreach (var adeudo in adeudosPendientes)
+            foreach (var debt in pendingDebts)
             {
-                var descuentoPorc = request.Porcentaje > 0
-                    ? Math.Round(adeudo.SaldoPendiente * (request.Porcentaje / 100m), 2, MidpointRounding.AwayFromZero)
+                var percentageDiscount = request.Porcentaje > 0
+                    ? Math.Round(debt.SaldoPendiente * (request.Porcentaje / 100m), 2, MidpointRounding.AwayFromZero)
                     : 0m;
-                var descuento = Math.Min(adeudo.SaldoPendiente, descuentoPorc + request.MontoFijo);
+                var discount = Math.Min(debt.SaldoPendiente, percentageDiscount + request.MontoFijo);
 
-                if (descuento > 0)
+                if (discount > 0)
                 {
-                    adeudo.SaldoPendiente = Math.Max(0, adeudo.SaldoPendiente - descuento);
-                    adeudo.Estado = adeudo.SaldoPendiente <= 0 ? "LIQUIDADO" : "PARCIAL";
-                    descuentoTotal += descuento;
-                    adeudosActualizados++;
+                    debt.SaldoPendiente = Math.Max(0, debt.SaldoPendiente - discount);
+                    debt.Estado = debt.SaldoPendiente <= 0 ? "LIQUIDADO" : "PARCIAL";
+                    totalDiscount += discount;
+                    updatedDebtsCount++;
                 }
             }
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        beca.Alumno = alumno;
-        beca.Periodo = periodo;
+        scholarship.Alumno = student;
+        scholarship.Periodo = period;
 
         return new AplicarBecaResponse(
-            ToBecaDto(beca),
-            adeudosActualizados,
-            descuentoTotal);
+            ToScholarshipDto(scholarship),
+            updatedDebtsCount,
+            totalDiscount);
     }
 
     public async Task<BecaDescuentoDTO> ToggleBecaAsync(long idBeca, CancellationToken cancellationToken)
     {
-        var beca = await dbContext.BecasDescuentos
+        var scholarship = await dbContext.BecasDescuentos
             .Include(b => b.Alumno)
             .Include(b => b.Periodo)
             .SingleOrDefaultAsync(b => b.IdBeca == idBeca, cancellationToken)
             ?? throw new KeyNotFoundException($"No se encontró la beca {idBeca}.");
 
-        beca.Activa = !beca.Activa;
+        scholarship.Activa = !scholarship.Activa;
 
-        if (beca.Alumno != null)
+        if (scholarship.Alumno != null)
         {
-            var otrasActivas = await dbContext.BecasDescuentos
-                .Where(b => b.Matricula == beca.Matricula && b.IdBeca != beca.IdBeca && b.Activa)
+            var otherActiveScholarships = await dbContext.BecasDescuentos
+                .Where(b => b.Matricula == scholarship.Matricula && b.IdBeca != scholarship.IdBeca && b.Activa)
                 .ToListAsync(cancellationToken);
 
-            var todasActivas = beca.Activa ? [.. otrasActivas, beca] : otrasActivas;
-            beca.Alumno.TieneBeca = todasActivas.Count > 0;
-            beca.Alumno.PorcentajeBeca = todasActivas.Count > 0 ? todasActivas.Max(x => x.Porcentaje) : 0m;
+            var allActiveScholarships = scholarship.Activa ? [.. otherActiveScholarships, scholarship] : otherActiveScholarships;
+            scholarship.Alumno.TieneBeca = allActiveScholarships.Count > 0;
+            scholarship.Alumno.PorcentajeBeca = allActiveScholarships.Count > 0 ? allActiveScholarships.Max(x => x.Porcentaje) : 0m;
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToBecaDto(beca);
+        return ToScholarshipDto(scholarship);
     }
 
-    private static AdeudoDetalleDTO ToDetalleDto(Adeudo a, DateOnly hoy)
+    private static AdeudoDetalleDTO ToDetailDto(Adeudo debt, DateOnly today)
     {
-        var esPendiente = a.Estado == "PENDIENTE" || a.Estado == "PARCIAL";
-        var vencido = esPendiente && a.FechaLimite.HasValue && a.FechaLimite.Value < hoy;
-        var dias = vencido ? hoy.DayNumber - a.FechaLimite!.Value.DayNumber : 0;
+        var isPending = debt.Estado == "PENDIENTE" || debt.Estado == "PARCIAL";
+        var isOverdue = isPending && debt.FechaLimite.HasValue && debt.FechaLimite.Value < today;
+        var overdueDays = isOverdue ? today.DayNumber - debt.FechaLimite!.Value.DayNumber : 0;
 
         return new AdeudoDetalleDTO(
-            a.IdAdeudo,
-            a.Matricula,
-            a.Alumno?.NombreCompleto ?? "Sin Nombre",
-            a.Alumno?.Carrera ?? "Sin Carrera",
-            a.Alumno?.Estatus ?? "ACTIVO",
-            a.ConceptoCobro,
-            a.IdPeriodo,
-            a.Periodo?.Codigo ?? "N/D",
-            a.Periodo?.Anio ?? (short)hoy.Year,
-            a.Periodo?.Ciclo ?? "PRIMAVERA",
-            a.MontoOriginal,
-            a.SaldoPendiente,
-            a.FechaLimite,
-            a.Estado,
-            vencido,
-            dias);
+            debt.IdAdeudo,
+            debt.Matricula,
+            debt.Alumno?.NombreCompleto ?? "Sin Nombre",
+            debt.Alumno?.Carrera ?? "Sin Carrera",
+            debt.Alumno?.Estatus ?? "ACTIVO",
+            debt.ConceptoCobro,
+            debt.IdPeriodo,
+            debt.Periodo?.Codigo ?? "N/D",
+            debt.Periodo?.Anio ?? (short)today.Year,
+            debt.Periodo?.Ciclo ?? "PRIMAVERA",
+            debt.MontoOriginal,
+            debt.SaldoPendiente,
+            debt.FechaLimite,
+            debt.Estado,
+            isOverdue,
+            overdueDays);
     }
 
-    private static DeudorFiltroResultadoDTO ToDeudorFiltroDto(Adeudo a, DateOnly hoy)
+    private static DeudorFiltroResultadoDTO ToDebtorFilterDto(Adeudo debt, DateOnly today)
     {
-        var esPendiente = a.Estado == "PENDIENTE" || a.Estado == "PARCIAL";
-        var vencido = esPendiente && a.FechaLimite.HasValue && a.FechaLimite.Value < hoy;
+        var isPending = debt.Estado == "PENDIENTE" || debt.Estado == "PARCIAL";
+        var isOverdue = isPending && debt.FechaLimite.HasValue && debt.FechaLimite.Value < today;
 
         return new DeudorFiltroResultadoDTO(
-            a.IdAdeudo,
-            a.Matricula,
-            a.Alumno?.NombreCompleto ?? "Sin Nombre",
-            a.Alumno?.Carrera ?? "Sin Carrera",
-            a.ConceptoCobro,
-            a.Periodo?.Codigo ?? "N/D",
-            a.FechaLimite,
-            a.MontoOriginal,
-            a.SaldoPendiente,
-            a.Estado,
-            vencido);
+            debt.IdAdeudo,
+            debt.Matricula,
+            debt.Alumno?.NombreCompleto ?? "Sin Nombre",
+            debt.Alumno?.Carrera ?? "Sin Carrera",
+            debt.ConceptoCobro,
+            debt.Periodo?.Codigo ?? "N/D",
+            debt.FechaLimite,
+            debt.MontoOriginal,
+            debt.SaldoPendiente,
+            debt.Estado,
+            isOverdue);
     }
 
-    private static BecaDescuentoDTO ToBecaDto(BecaDescuento b) =>
+    private static BecaDescuentoDTO ToScholarshipDto(BecaDescuento scholarship) =>
         new(
-            b.IdBeca,
-            b.Matricula,
-            b.Alumno?.NombreCompleto ?? "Sin Nombre",
-            b.IdPeriodo,
-            b.Periodo?.Codigo ?? "VIGENTE",
-            b.TipoBeca,
-            b.Porcentaje,
-            b.MontoFijo,
-            b.Motivo,
-            b.Activa);
+            scholarship.IdBeca,
+            scholarship.Matricula,
+            scholarship.Alumno?.NombreCompleto ?? "Sin Nombre",
+            scholarship.IdPeriodo,
+            scholarship.Periodo?.Codigo ?? "VIGENTE",
+            scholarship.TipoBeca,
+            scholarship.Porcentaje,
+            scholarship.MontoFijo,
+            scholarship.Motivo,
+            scholarship.Activa);
 }

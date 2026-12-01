@@ -12,12 +12,11 @@ namespace TecNM.Api.Modules.Reportes;
 [Route("api/caja/reportes")]
 [AllowAnonymous]
 public sealed class ReportesController(
-    ReportesService reportesService,
-    ILogger<ReportesController> logger) : ControllerBase
+    ReportesService reportesService) : ControllerBase
 {
     /// <summary>
     /// Exports Revenue Policy (Póliza de Ingresos) in PDF, CSV, or Word format.
-    /// GET /api/reportes/poliza/exportar?fechaInicio=2026-10-01&fechaFin=2026-10-31&modo=cuentas&formato=pdf
+    /// GET /api/reportes/poliza/exportar?fechaInicio=2026-10-01&amp;fechaFin=2026-10-31&amp;modo=cuentas&amp;formato=pdf
     /// </summary>
     [HttpGet("poliza/exportar")]
     [HttpPost("poliza/exportar")]
@@ -44,7 +43,7 @@ public sealed class ReportesController(
 
     /// <summary>
     /// Exports Student Debtors Report (Reporte de Deudores) in PDF, CSV, or Word format.
-    /// GET /api/reportes/deudores/exportar?periodo=2026-1&carreraId=1&formato=csv
+    /// GET /api/reportes/deudores/exportar?periodo=2026-1&amp;carreraId=1&amp;formato=csv
     /// </summary>
     [HttpGet("deudores/exportar")]
     [HttpPost("deudores/exportar")]
@@ -69,7 +68,7 @@ public sealed class ReportesController(
 
     /// <summary>
     /// Exports Income Statement (Reporte de Ingresos) in PDF, CSV, or Word format.
-    /// GET /api/reportes/ingresos/exportar?fechaInicio=2026-10-01&fechaFin=2026-10-31&formato=word
+    /// GET /api/reportes/ingresos/exportar?fechaInicio=2026-10-01&amp;fechaFin=2026-10-31&amp;formato=word
     /// </summary>
     [HttpGet("ingresos/exportar")]
     [HttpPost("ingresos/exportar")]
