@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using TecNM.Api.ExternalServices;
 
 namespace TecNM.Api.Modules.Students;
 
@@ -11,7 +12,9 @@ namespace TecNM.Api.Modules.Students;
 [Route("api/alumnos")]
 [Route("api/caja/alumnos")]
 [Produces("application/json")]
-public sealed class AlumnosController(AlumnosService alumnosService) : ControllerBase
+public sealed class AlumnosController(
+    AlumnosService alumnosService,
+    InterdepartmentalClient interdepartmentalClient) : ControllerBase
 {
     /// <summary>
     /// Lists students with batch-of-5 pagination, career, semester, and status filters.
@@ -166,5 +169,18 @@ public sealed class AlumnosController(AlumnosService alumnosService) : Controlle
         {
             return BadRequest(new { message = ex.Message });
         }
+    }
+
+    /// <summary>
+    /// Consumes the external interdepartmental academic validation web service for a student.
+    /// </summary>
+    [HttpGet("{matricula}/validacion-externa")]
+    [ProducesResponseType(typeof(ExternalStudentValidationResult), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ExternalStudentValidationResult>> ValidateExternalStatus(
+        [FromRoute] string matricula,
+        CancellationToken cancellationToken)
+    {
+        var result = await interdepartmentalClient.ValidateStudentStatusAsync(matricula, cancellationToken);
+        return Ok(result);
     }
 }

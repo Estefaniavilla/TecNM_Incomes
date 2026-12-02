@@ -1,7 +1,9 @@
 using System.Text;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using TecNM.Api.Core.Entities;
 using TecNM.Api.Data;
+using TecNM.Api.Hubs;
 
 namespace TecNM.Api.Modules.Receipts;
 
@@ -10,7 +12,8 @@ namespace TecNM.Api.Modules.Receipts;
 /// </summary>
 public sealed class RecibosService(
     TecNMDbContext dbContext,
-    ILogger<RecibosService> logger)
+    ILogger<RecibosService> logger,
+    IHubContext<IncomesHub> hubContext)
 {
     /// <summary>
     /// Processes and issues an official receipt (either Definitive or Preview).
@@ -117,6 +120,14 @@ public sealed class RecibosService(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        await hubContext.Clients.All.SendAsync(IncomesHub.NotificationMethod, new IncomesRealtimeEvent(
+            Type: "RECEIPT_ISSUED",
+            Title: isPreview ? "Recibo previo generado" : "Nuevo recibo emitido",
+            Message: $"Recibo #{recibo.NumeroRecibo} ({recibo.AlumnoNombre}) por ${recibo.Total:N2}",
+            Reference: recibo.FolioAdministrativo,
+            Amount: recibo.Total,
+            Timestamp: DateTimeOffset.UtcNow), cancellationToken);
+
         logger.LogInformation("Successfully issued receipt #{NumeroRecibo} (Folio: {Folio}) for {Matricula} total {Total:C}",
             recibo.NumeroRecibo, recibo.FolioAdministrativo, recibo.AlumnoMatricula, recibo.Total);
 
@@ -158,6 +169,14 @@ public sealed class RecibosService(
         recibo.FechaCancelacion = DateTimeOffset.UtcNow;
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        await hubContext.Clients.All.SendAsync(IncomesHub.NotificationMethod, new IncomesRealtimeEvent(
+            Type: "RECEIPT_CANCELLED",
+            Title: "Recibo cancelado",
+            Message: $"Recibo #{recibo.NumeroRecibo} cancelado por {cashierUser}",
+            Reference: recibo.FolioAdministrativo,
+            Amount: recibo.Total,
+            Timestamp: DateTimeOffset.UtcNow), cancellationToken);
 
         logger.LogWarning("Receipt #{NumeroRecibo} (ID: {Id}) cancelled by {User}. Reason: {Reason}",
             recibo.NumeroRecibo, id, cashierUser, cleanReason);

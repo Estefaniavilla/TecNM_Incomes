@@ -1,13 +1,17 @@
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using TecNM.Api.Core.Entities;
 using TecNM.Api.Data;
+using TecNM.Api.Hubs;
 
 namespace TecNM.Api.Modules.Debts;
 
 /// <summary>
 /// Provides student debt (adeudos), overdue balance calculations, and scholarship/discount operations.
 /// </summary>
-public sealed class AdeudosService(TecNMDbContext dbContext)
+public sealed class AdeudosService(
+    TecNMDbContext dbContext,
+    IHubContext<IncomesHub> hubContext)
 {
     public async Task<List<AdeudoDetalleDTO>> ConsultarAdeudosGeneralAsync(
         string? matricula,
@@ -262,6 +266,14 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
         dbContext.Adeudos.Add(entity);
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        await hubContext.Clients.All.SendAsync(IncomesHub.NotificationMethod, new IncomesRealtimeEvent(
+            Type: "DEBT_CREATED",
+            Title: "Nuevo adeudo registrado",
+            Message: $"Matrícula {entity.Matricula} — {entity.ConceptoCobro}",
+            Reference: entity.Matricula,
+            Amount: entity.MontoOriginal,
+            Timestamp: DateTimeOffset.UtcNow), cancellationToken);
+
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var isOverdue = entity.FechaLimite.HasValue && entity.FechaLimite.Value < today;
         var overdueDays = isOverdue ? today.DayNumber - entity.FechaLimite!.Value.DayNumber : 0;
@@ -299,6 +311,14 @@ public sealed class AdeudosService(TecNMDbContext dbContext)
         debt.Estado = debt.SaldoPendiente <= 0 ? "LIQUIDADO" : "PARCIAL";
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        await hubContext.Clients.All.SendAsync(IncomesHub.NotificationMethod, new IncomesRealtimeEvent(
+            Type: "DEBT_UPDATED",
+            Title: debt.Estado == "LIQUIDADO" ? "Adeudo liquidado" : "Abono a adeudo registrado",
+            Message: $"Matrícula {debt.Matricula} — {debt.ConceptoCobro} ({debt.Estado})",
+            Reference: debt.Matricula,
+            Amount: request.MontoAbono,
+            Timestamp: DateTimeOffset.UtcNow), cancellationToken);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var isOverdue = (debt.Estado == "PENDIENTE" || debt.Estado == "PARCIAL")
