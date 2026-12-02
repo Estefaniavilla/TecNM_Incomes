@@ -40,6 +40,11 @@ services:
       - Jwt__Audience=TecNM.Frontend
       - Jwt__LifetimeHours=8
       - Cors__AllowedOrigin=http://localhost:6030
+      - LoginControl__ApiKey=tecnm_incomes_live_key_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e
+      - LoginControl__DashboardPath=/dashboard
+      - LoginControl__RemoteLoginUrl=
+      - LoginControl__ValidateUrl=
+      - ExternalServices__ControlEscolarUrl=
     ports:
       - "6040:8080"
     networks:

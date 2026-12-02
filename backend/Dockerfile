@@ -1,15 +1,21 @@
 # ==============================================================================
-# Dockerfile para Backend API (.NET 10)
+# Multi-stage Dockerfile para Backend API (.NET 10)
 # Sistema de Control de Caja Universitaria - TecNM Campus Monclova
 # ==============================================================================
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+COPY ["TecNM.Api.csproj", "./"]
+RUN dotnet restore "TecNM.Api.csproj"
+
+COPY . .
+RUN dotnet publish "TecNM.Api.csproj" -c Release -o /app/publish --no-restore
+
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
-# Puerto HTTP estándar de ASP.NET Core
 EXPOSE 8080
 
-# Copiar artefactos compilados y publicados
-COPY ./publish/ .
+COPY --from=build /app/publish .
 
-# Iniciar la aplicación
 ENTRYPOINT ["dotnet", "TecNM.Api.dll"]
