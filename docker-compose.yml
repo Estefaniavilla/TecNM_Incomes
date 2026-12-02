@@ -1,10 +1,10 @@
 services:
   # ============================================================================
-  # 1. PostgreSQL 17 Database - cajadb
+  # 1. PostgreSQL 19 Database - cajadb
   # Automatically initializes with setup_cajadb_master.sql (16 tables & views)
   # ============================================================================
   db:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     container_name: tecnm_caja_db
     restart: unless-stopped
     environment:
@@ -14,7 +14,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql
       - ./setup_cajadb_master.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
       - ./scripts/seed_students_registry.sql:/docker-entrypoint-initdb.d/02-students.sql:ro
       - ./scripts/seed_previous_receipts.sql:/docker-entrypoint-initdb.d/03-previous-receipts.sql:ro

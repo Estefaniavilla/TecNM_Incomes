@@ -1,6 +1,6 @@
 -- ============================================================================
 -- MASTER DATABASE SETUP SCRIPT: CAJADB (UNIVERSITY TREASURY SYSTEM)
--- TecNM Campus Monclova
+-- TecNM Campus Monclova | Target Engine: PostgreSQL 19+
 -- ============================================================================
 -- Database Architecture:
 -- 1. Canonical Physical Schema in ENGLISH (16 tables with PKs, FKs, checks, and indexes).
@@ -10,8 +10,6 @@
 -- 4. 6 Analytical Reporting Views in ENGLISH for accounting audits.
 -- 5. 15 Spanish Compatibility Views (1:1 updatable) bridging backend EF Core mappings.
 -- ============================================================================
-
-ROLLBACK;
 
 -- ----------------------------------------------------------------------------
 -- 1. CASCADE CLEANUP OF PREVIOUS OBJECTS
@@ -70,7 +68,7 @@ DROP SEQUENCE IF EXISTS recibos_numero_recibo_seq CASCADE;
 
 BEGIN;
 
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+-- gen_random_uuid() is built into PostgreSQL 13–19 core (no uuid-ossp needed)
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- ----------------------------------------------------------------------------
@@ -184,7 +182,8 @@ CREATE TABLE payment_concepts (
     id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     code                 VARCHAR(30) UNIQUE NOT NULL,
     description          VARCHAR(200) NOT NULL,
-    base_fee             NUMERIC(12, 4) NOT NULL CHECK (base_fee >= 0),
+    -- Allows negative amounts for legacy adjustment/credit concepts in seed_previous_receipts.sql
+    base_fee             NUMERIC(12, 4) NOT NULL,
     display_order        INT DEFAULT 0,
     ledger_account_code  VARCHAR(30),
     allows_scholarship   BOOLEAN NOT NULL DEFAULT FALSE,
@@ -475,34 +474,35 @@ DECLARE
     v_changed TEXT[] := ARRAY[]::TEXT[];
     v_key TEXT;
 BEGIN
-    -- Determine the user who performed the action
+    -- Determine the user who performed the action using JSONB lookups so
+    -- table-specific columns never raise "record has no field" across tables.
     IF TG_OP = 'DELETE' THEN
-        v_user := COALESCE(
-            NULLIF(current_setting('app.current_user', true), ''),
-            CASE WHEN TG_TABLE_NAME = 'receipts' THEN OLD.cashier_username ELSE CURRENT_USER END
-        );
-        v_record_id := CASE 
-            WHEN TG_TABLE_NAME = 'receipts' THEN OLD.id::TEXT
-            WHEN TG_TABLE_NAME = 'student_debts' THEN OLD.debt_id::TEXT
-            WHEN TG_TABLE_NAME = 'payment_concepts' THEN OLD.id::TEXT
-            WHEN TG_TABLE_NAME = 'payment_transactions' THEN OLD.transaction_id::TEXT
-            ELSE NULL
-        END;
         v_old := to_jsonb(OLD);
-    ELSIF TG_OP = 'UPDATE' THEN
         v_user := COALESCE(
             NULLIF(current_setting('app.current_user', true), ''),
-            CASE WHEN TG_TABLE_NAME = 'receipts' THEN COALESCE(NEW.cashier_username, OLD.cashier_username) ELSE CURRENT_USER END
+            CASE WHEN TG_TABLE_NAME = 'receipts' THEN COALESCE(v_old->>'cashier_username', CURRENT_USER) ELSE CURRENT_USER END
         );
         v_record_id := CASE 
-            WHEN TG_TABLE_NAME = 'receipts' THEN NEW.id::TEXT
-            WHEN TG_TABLE_NAME = 'student_debts' THEN NEW.debt_id::TEXT
-            WHEN TG_TABLE_NAME = 'payment_concepts' THEN NEW.id::TEXT
-            WHEN TG_TABLE_NAME = 'payment_transactions' THEN NEW.transaction_id::TEXT
+            WHEN TG_TABLE_NAME = 'receipts' THEN v_old->>'id'
+            WHEN TG_TABLE_NAME = 'student_debts' THEN v_old->>'debt_id'
+            WHEN TG_TABLE_NAME = 'payment_concepts' THEN v_old->>'id'
+            WHEN TG_TABLE_NAME = 'payment_transactions' THEN v_old->>'transaction_id'
             ELSE NULL
         END;
+    ELSIF TG_OP = 'UPDATE' THEN
         v_old := to_jsonb(OLD);
         v_new := to_jsonb(NEW);
+        v_user := COALESCE(
+            NULLIF(current_setting('app.current_user', true), ''),
+            CASE WHEN TG_TABLE_NAME = 'receipts' THEN COALESCE(v_new->>'cashier_username', v_old->>'cashier_username', CURRENT_USER) ELSE CURRENT_USER END
+        );
+        v_record_id := CASE 
+            WHEN TG_TABLE_NAME = 'receipts' THEN v_new->>'id'
+            WHEN TG_TABLE_NAME = 'student_debts' THEN v_new->>'debt_id'
+            WHEN TG_TABLE_NAME = 'payment_concepts' THEN v_new->>'id'
+            WHEN TG_TABLE_NAME = 'payment_transactions' THEN v_new->>'transaction_id'
+            ELSE NULL
+        END;
 
         -- Compute changed fields
         FOR v_key IN SELECT jsonb_object_keys(v_new)
@@ -512,18 +512,18 @@ BEGIN
             END IF;
         END LOOP;
     ELSIF TG_OP = 'INSERT' THEN
+        v_new := to_jsonb(NEW);
         v_user := COALESCE(
             NULLIF(current_setting('app.current_user', true), ''),
-            CASE WHEN TG_TABLE_NAME = 'receipts' THEN NEW.cashier_username ELSE CURRENT_USER END
+            CASE WHEN TG_TABLE_NAME = 'receipts' THEN COALESCE(v_new->>'cashier_username', CURRENT_USER) ELSE CURRENT_USER END
         );
         v_record_id := CASE 
-            WHEN TG_TABLE_NAME = 'receipts' THEN NEW.id::TEXT
-            WHEN TG_TABLE_NAME = 'student_debts' THEN NEW.debt_id::TEXT
-            WHEN TG_TABLE_NAME = 'payment_concepts' THEN NEW.id::TEXT
-            WHEN TG_TABLE_NAME = 'payment_transactions' THEN NEW.transaction_id::TEXT
+            WHEN TG_TABLE_NAME = 'receipts' THEN v_new->>'id'
+            WHEN TG_TABLE_NAME = 'student_debts' THEN v_new->>'debt_id'
+            WHEN TG_TABLE_NAME = 'payment_concepts' THEN v_new->>'id'
+            WHEN TG_TABLE_NAME = 'payment_transactions' THEN v_new->>'transaction_id'
             ELSE NULL
         END;
-        v_new := to_jsonb(NEW);
     END IF;
 
     -- Insert record into active audit log
