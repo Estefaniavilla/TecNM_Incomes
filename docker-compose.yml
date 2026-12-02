@@ -1,29 +1,11 @@
 services:
   # ============================================================================
-  # 1. PostgreSQL 19 Database - cajadb
-  # Automatically initializes with setup_cajadb_master.sql (16 tables & views)
+  # Base de Datos PostgreSQL (Local en Host, Puerto 5432 - Fuera de Docker)
+  # El contenedor backend se conecta mediante host.docker.internal:5432
   # ============================================================================
-  db:
-    image: postgres:19-alpine
-    container_name: tecnm_caja_db
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: cajadb
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgrespassword123
-    ports:
-      - "5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql
-      - ./setup_cajadb_master.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-      - ./scripts/seed_students_registry.sql:/docker-entrypoint-initdb.d/02-students.sql:ro
-      - ./scripts/seed_previous_receipts.sql:/docker-entrypoint-initdb.d/03-previous-receipts.sql:ro
-      - ./scripts/seed_receipts_2012.sql:/docker-entrypoint-initdb.d/04-receipts-2012.sql:ro
-    networks:
-      - app-network
 
   # ============================================================================
-  # 2. Backend Web API (.NET 10 / C#)
+  # 1. Backend Web API (.NET 10 / C#)
   # ============================================================================
   backend:
     build:
@@ -31,10 +13,12 @@ services:
       dockerfile: Dockerfile
     container_name: tecnm_caja_backend
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_URLS=http://+:8080
-      - ConnectionStrings__DefaultConnection=Host=db;Port=5432;Database=cajadb;Username=postgres;Password=postgrespassword123
+      - ConnectionStrings__DefaultConnection=Host=host.docker.internal;Port=5432;Database=cajadb;Username=postgres;Password=postgrespassword123
       - Jwt__SecretKey=TecNM_Monclova_SuperSecretKey_2026_Min32Bytes!
       - Jwt__Issuer=TecNM.Api
       - Jwt__Audience=TecNM.Frontend
@@ -49,11 +33,9 @@ services:
       - "6040:8080"
     networks:
       - app-network
-    depends_on:
-      - db
 
   # ============================================================================
-  # 3. Frontend SPA (Vue 3 + Vite + TypeScript)
+  # 2. Frontend SPA (Vue 3 + Vite + TypeScript)
   # ============================================================================
   frontend:
     build:
@@ -72,9 +54,6 @@ services:
       - app-network
     depends_on:
       - backend
-
-volumes:
-  pgdata:
 
 networks:
   app-network:
