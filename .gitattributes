@@ -4,3 +4,4 @@
 
 scripts/*.sql linguist-vendored linguist-detectable=false
 setup_cajadb_master.sql linguist-detectable
+*.sh text eol=lf
