@@ -10,7 +10,7 @@ export const cajaRoutes: RouteRecordRaw[] = [
   },
   {
     path: 'cashier/indicators',
-    alias: ['caja/indicadores', 'cashier/dashboard'],
+    alias: ['dashboard', 'caja/indicadores', 'cashier/dashboard'],
     name: 'caja-indicadores',
     component: () => import('./views/DashboardIndicadoresView.vue'),
     meta: { requiresAuth: true },

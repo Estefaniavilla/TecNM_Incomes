@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { UiToggle } from '../../../shared/components'
 import { useTheme } from '../../../shared/composables/useTheme'
+import { useIncomesRealtime, type IncomesRealtimeEvent } from '../../../shared/composables/useIncomesRealtime'
 import { logout, me } from '../../auth/api/authApi'
 import { clearSessionMarker } from '../../../shared/utils/sessionCookie'
 import * as cajaApi from '../api/cajaApi'
@@ -53,8 +54,28 @@ async function cargarDatos(): Promise<void> {
   }
 }
 
+const realtimeToast = ref<IncomesRealtimeEvent | null>(null)
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+
+const { connected: signalRConnected, start: startRealtime, stop: stopRealtime } = useIncomesRealtime((evt) => {
+  if (evt.type !== 'CONNECTED') {
+    realtimeToast.value = evt
+    if (toastTimer) clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => {
+      realtimeToast.value = null
+    }, 6000)
+    void cargarDatos()
+  }
+})
+
 onMounted(() => {
   void cargarDatos()
+  void startRealtime()
+})
+
+onUnmounted(() => {
+  if (toastTimer) clearTimeout(toastTimer)
+  void stopRealtime()
 })
 
 watch(periodoActivo, () => {
@@ -246,6 +267,15 @@ function formatearMoneda(val: number): string {
 
 <template>
   <div class="dashboard-wrapper" :class="{ 'dark-theme': dark }">
+    <!-- NOTIFICACIÓN EN TIEMPO REAL (SIGNALR) -->
+    <div
+      v-if="realtimeToast"
+      class="no-print"
+      style="position: fixed; top: 16px; right: 16px; z-index: 9999; background: #0f294a; color: #fff; padding: 12px 16px; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); max-width: 340px; border-left: 4px solid #22c55e;"
+    >
+      <div style="font-weight: 700; font-size: 13px;">{{ realtimeToast.title }}</div>
+      <div style="font-size: 12px; opacity: 0.9; margin-top: 2px;">{{ realtimeToast.message }}</div>
+    </div>
     <!-- BARRA DE MENÚ CLÁSICA INSTITUCIONAL TECNM -->
     <nav class="tecnm-classic-menubar no-print" aria-label="Menú principal del sistema" @click.stop>
       <div class="menubar-left-group">

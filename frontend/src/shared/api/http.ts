@@ -19,12 +19,18 @@ http.interceptors.response.use(
   (response) => response,
   async (error) => {
     const isUnauthorized = error.response?.status === 401
-    const isLoginRequest = error.config?.url
+    const isFederatedCheck = error.config?.url
       ?.replace(/\?.*$/, '')
-      .endsWith('/auth/login')
+      .includes('/auth/federated')
 
-    if (isUnauthorized && !isLoginRequest) {
+    if (isUnauthorized && !isFederatedCheck) {
       clearSessionMarker()
+
+      const remoteUrl = import.meta.env.VITE_LOGIN_CONTROL_URL
+      if (remoteUrl) {
+        window.location.replace(remoteUrl)
+        return Promise.reject(error)
+      }
 
       if (router.currentRoute.value.name !== 'login') {
         await router.replace({ name: 'login' })

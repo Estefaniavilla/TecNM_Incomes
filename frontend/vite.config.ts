@@ -45,6 +45,17 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      '/hubs': {
+        target: process.env.VITE_BACKEND_URL || 'http://backend:8080',
+        changeOrigin: true,
+        ws: true,
+        secure: false,
+      },
+      '/swagger': {
+        target: process.env.VITE_BACKEND_URL || 'http://backend:8080',
+        changeOrigin: true,
+        secure: false,
+      },
     },
   },
 })

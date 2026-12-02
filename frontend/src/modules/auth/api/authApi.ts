@@ -1,8 +1,19 @@
 import { http } from '../../../shared/api/http'
-import type { LoginRequest, UserResponse } from '../types/auth'
+import type { UserResponse } from '../types/auth'
 
-export async function login(credentials: LoginRequest): Promise<UserResponse> {
-  const { data } = await http.post<UserResponse>('/auth/login', credentials)
+export interface AuthConfigResponse {
+  federatedOnly: boolean
+  remoteLoginUrl: string
+  dashboardPath: string
+}
+
+export async function getAuthConfig(): Promise<AuthConfigResponse> {
+  const { data } = await http.get<AuthConfigResponse>('/auth/config')
+  return data
+}
+
+export async function exchangeFederatedToken(token: string): Promise<UserResponse> {
+  const { data } = await http.post<UserResponse>('/auth/federated/exchange', { token })
   return data
 }
 
